@@ -1,0 +1,1866 @@
+<!doctype html>
+<html lang="sr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f1420"><meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Web Radar</title>
+<style>
+:root{--bg:#0f1420;--card:#18202f;--line:#2a3550;--tx:#e8edf7;--mut:#8f9bb5;--ac:#4f9dff;--ok:#2fc56f;--bad:#ff5d6c;--warn:#f0b429}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:18px;margin:0;flex:1}
+main{max-width:860px;margin:0 auto;padding:16px}
+button,select,input{font:inherit;color:var(--tx);background:#202a3d;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+input,select{width:100%}input[type=checkbox]{width:auto;margin-right:8px}
+button{cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#04101f;font-weight:600}
+button.d{color:var(--bad)}button:disabled{opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1 1 130px}.row>button{flex:0 0 auto}
+.mut{color:var(--mut);font-size:13px}.big{font-size:26px;font-weight:700;overflow-wrap:anywhere}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.hit{border-color:var(--ok)}.off{opacity:.6}
+label{display:block;margin:12px 0 4px;color:var(--mut);font-size:13px}
+label.ck{display:flex;align-items:center;color:var(--tx);font-size:15px;margin:8px 0}
+iframe{width:100%;height:55vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+.hide{display:none!important}
+.banner{background:#3a2d10;border:1px solid var(--warn);color:#ffe3a1;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.alarm{background:#10361f;border-color:var(--ok);color:#baf5d0}
+.log{font-size:12px;color:var(--mut);white-space:pre-line;margin-top:6px}
+.news{margin:8px 0 0;padding-left:18px;font-size:14px}.news li{margin:2px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.chip{background:#202a3d;border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px;color:var(--mut)}
+ol{padding-left:20px;margin:6px 0}details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}
+a{color:var(--ac)}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}.st{background:#202a3d;border-radius:8px;padding:8px 10px}.st span{display:block;font-size:12px;color:var(--mut)}.st b{display:block;font-size:17px;overflow-wrap:anywhere}
+.tip{position:absolute;pointer-events:none;background:#0b1020;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:12px;white-space:nowrap;z-index:3}
+.lr{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}.lr span:last-child{text-align:right;overflow-wrap:anywhere}
+.full{position:fixed!important;inset:0;z-index:50;margin:0!important;border-radius:0!important;overflow:auto;display:flex;flex-direction:column}.full iframe{height:auto!important;flex:1;min-height:70vh}
+.rng button.on{background:var(--ac);border-color:var(--ac);color:#04101f;font-weight:600}
+
+:root{--inp:#202a3d}
+[data-theme=light]{--bg:#f3f5fa;--card:#fff;--line:#d8dfec;--tx:#12203a;--mut:#5a6a88;--inp:#eaeff8}
+[data-theme=light] .banner{background:#fff3d1;color:#6b4a00}[data-theme=light] .alarm{background:#e1f7e8;color:#0b5a2a}[data-theme=light] .tip{background:#fff}
+button,select,input,.chip,.st{background:var(--inp)}button.p{background:var(--ac)}
+header{padding-top:calc(12px + env(safe-area-inset-top))}header h1{font-size:17px}header button{min-width:40px}
+main{padding-bottom:120px}
+button{border-radius:10px;min-height:40px;transition:transform .12s}button:active{transform:scale(.96)}
+.card{border-radius:16px;box-shadow:0 2px 12px #0002}.card.hit{border-left:4px solid var(--ok)}.card.err{border-left:4px solid var(--bad)}
+section{animation:fi .2s}@keyframes fi{from{opacity:0;transform:translateY(8px)}}
+#tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;align-items:flex-end;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:40}
+#tabs button{flex:1;background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--mut);padding:4px 0;min-height:48px}
+#tabs button i{font-style:normal;font-size:20px}#tabs button.on{color:var(--ac);font-weight:600}
+#tabs .fab{flex:0 0 56px;height:56px;border-radius:50%;background:var(--ac);color:#04101f;font-size:30px;margin-top:-26px;box-shadow:0 4px 14px #0006;display:block;min-height:0;padding:0}
+body[data-v=vWiz] #tabs{display:none}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;color:#fff;padding:10px 16px;border-radius:99px;z-index:90;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+#sheet{position:fixed;inset:0;background:#0008;z-index:80;display:flex;align-items:flex-end}
+.sh{background:var(--card);width:100%;max-width:860px;margin:0 auto;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:82vh;overflow:auto}.sh button{display:block;width:100%;text-align:left;margin:6px 0}
+#flt button.on,#lgF button.on{background:var(--ac);border-color:var(--ac);color:#04101f;font-weight:600}
+.dh{margin:14px 2px 6px;font-weight:600}.ev{cursor:pointer;margin-bottom:8px}.ev b{display:block}
+body.compact .card svg,body.compact .card details,body.compact .card .news{display:none}
+textarea{width:100%;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+.gh{display:flex;align-items:center;gap:8px;margin:16px 2px 8px;font-weight:600;cursor:pointer}.gh .gt{flex:1}.gh button{min-height:32px;padding:0 10px}
+#vHelp details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}#vHelp summary{font-weight:600;cursor:pointer}#vHelp ol,#vHelp ul{margin:8px 0 0 18px;padding:0}#vHelp li{margin:5px 0}#vHelp code{background:var(--inp);padding:1px 6px;border-radius:6px}
+#toTop{position:fixed;right:14px;bottom:calc(86px + env(safe-area-inset-bottom));width:44px;height:44px;border-radius:50%;z-index:45;box-shadow:0 3px 12px #0006;padding:0}
+</style>
+</head>
+<body>
+<header><button id="hBack" class="hide" aria-label="Nazad">←</button><h1 id="hTitle">📡 Web Radar</h1><button id="bAll" title="Proveri sve">⟳</button><button id="bMenu" aria-label="Meni">⋮</button><button id="bNew" class="hide">+</button><button id="bSet" class="hide">⚙</button></header>
+<main>
+<div class="banner" id="warn">Proveravanje radi samo dok je ova stranica otvorena. Obaveštenja na telefonu stižu pouzdano preko Telegrama (⚙ podešavanja). Za rad 24/7 koristi Cloudflare verziju.</div>
+
+<section id="vHome">
+ <div class="banner alarm hide" id="alarmBar"></div>
+ <div class="banner hide" id="tgBar" style="cursor:pointer"></div>
+ <div class="chips" id="chips"></div>
+ <div class="row" id="flt" style="margin-bottom:10px"></div>
+ <input id="q" class="hide" placeholder="Pretraži praćenja…" style="margin-bottom:10px">
+ <div id="list"></div>
+ <div id="empty" class="card mut">Nema praćenja. Pritisni „+ Novo“, nalepi link i izaberi šta pratiš: jednu vrednost (kurs, cena) ili celu stranicu (novi konkursi, oglasi).</div>
+</section>
+
+<section id="vWiz" class="hide">
+ <div class="card">
+  <b id="wizTitle">Novo praćenje</b>
+  <label>Šta pratim</label>
+  <select id="mode"><option value="el">Jednu vrednost (kurs, cena, stanje) — kliknem na nju</option><option value="json">JSON / API adresa (napredno: podaci koje sajt sam učitava)</option><option value="page">Celu stranicu / listu (novi konkursi, oglasi, vesti)</option></select>
+  <label>Link stranice</label>
+  <div class="row"><input id="url" placeholder="https://..." inputmode="url"><button id="bLoad" class="p">Učitaj</button></div>
+  <label class="ck"><input type="checkbox" id="rnd">Sajt učitava podatke JavaScript-om (brojevi/stavke su prazni) — renderuj</label>
+  <label class="ck"><input type="checkbox" id="live">Živi prikaz: izvrši JavaScript sajta i sačekaj da se brojevi pojave (kao u Chrome-u)</label>
+  <div class="mut" id="rndHelp" style="margin-top:-4px">Uključi ako u pregledu fale brojevi ili tekst. Stranicu tada učitava pravi browser u oblaku. Traži besplatan Jina ključ ili Cloudflare podešavanje u ⚙. Ako ne želiš to, koristi sajt koji ima brojeve u samoj stranici (npr. kursna-lista.com).</div>
+  <div class="mut" id="loadMsg"></div>
+  <div id="jkBox" class="hide" style="margin-top:10px">
+   <label style="margin-top:0">Jina API ključ (jina.ai → Dashboard → API key)</label>
+   <div class="row"><input id="jkIn" autocomplete="off" placeholder="jina_..."><button id="jkGo" class="p">Sačuvaj ključ i učitaj</button></div>
+  </div>
+ </div>
+ <div class="card hide" id="pickCard">
+  <div class="row" style="margin-bottom:6px"><button id="bFull">⛶ Pun ekran</button></div>
+  <label style="margin-top:0">Dodir = otvori link / kretanje po sajtu · <b style="color:var(--ok)">DUG PRITISAK</b> (pola sekunde) = obeleži vrednost koju pratiš</label>
+  <div class="row" style="margin-bottom:8px"><button id="bBackNav" class="hide">← Nazad na prethodnu stranicu</button></div>
+  <iframe id="fr" sandbox="allow-scripts"></iframe>
+  <div class="mut" id="selMsg">Ništa nije izabrano.</div>
+ </div>
+ <div class="card hide" id="apiCard">
+  <label style="margin-top:0">🔎 Brojevi se ne vide ili fale?</label>
+  <div class="mut">Mnogi sajtovi dobijaju brojeve iz posebnog izvora podataka (API). Aplikacija ga može sama potražiti i prikazati vrednosti da ih izabereš.</div>
+  <div class="row" style="margin-top:8px"><button id="bSniff" class="p">Pronađi izvor podataka</button></div>
+  <div class="mut" id="apiMsg" style="margin-top:6px"></div><div id="apiList"></div>
+ </div>
+ <div class="card hide" id="jsonCard">
+  <label style="margin-top:0">Dodirni vrednost koju pratiš</label>
+  <input id="jf" placeholder="Filtriraj (npr. EUR, prodajni, sell)…">
+  <div id="jl" style="max-height:50vh;overflow:auto;margin-top:8px"></div>
+  <div class="mut" id="jMsg">Ništa nije izabrano.</div>
+ </div>
+ <div class="card hide" id="pageCard"><div class="mut" id="pageMsg"></div></div>
+ <div class="card hide" id="condCard">
+  <label style="margin-top:0">Uslov za obaveštenje</label>
+  <select id="kind"></select>
+  <div id="f1"><label id="l1">Vrednost</label><input id="val"></div>
+  <div id="f2"><label id="l2">Vrednost B</label><input id="val2"></div>
+  <div class="mut" id="kindHelp"></div>
+  <div id="ignBox" class="hide"><label>Ignoriši stavke koje sadrže (zarezom, npr. reklama, komentara)</label><input id="ign" placeholder="opciono"><label class="ck"><input type="checkbox" id="igd">Ignoriši datume i vreme u stavkama (manje lažnih obaveštenja)</label></div>
+  <div class="row" style="margin-top:8px"><button id="bTc">🧪 Testiraj uslov na trenutnoj vrednosti</button></div><div class="mut" id="tcMsg"></div>
+  <label>Naziv</label><input id="name" placeholder="npr. Evro prodajni">
+  <div class="row"><div><label>📁 Kategorija</label><input id="cat" list="dlCat" placeholder="npr. Cene, Poslovi, Vesti"></div><div><label>👤 Pripadnost</label><input id="own" list="dlOwn" placeholder="npr. Firma, Lično, Tata"></div></div><datalist id="dlCat"></datalist><datalist id="dlOwn"></datalist>
+  <label>Proveravaj na svakih</label>
+  <select id="iv"><option value="1">1 minut</option><option value="5">5 minuta</option><option value="15">15 minuta</option><option value="30">30 minuta</option><option value="60">1 sat</option><option value="360">6 sati</option></select>
+  <label>Podsetnik dok je uslov ispunjen</label>
+  <select id="rep"><option value="0">Ne ponavljaj (javi jednom)</option><option value="15">svakih 15 minuta</option><option value="60">svakih sat vremena</option><option value="360">svakih 6 sati</option><option value="1440">jednom dnevno</option></select>
+  <label class="ck"><input type="checkbox" id="oTg" checked>Šalji na Telegram</label>
+  <label class="ck"><input type="checkbox" id="oSnd" checked>Zvuk, vibracija i notifikacija u browseru</label>
+  <label class="ck hide" id="cloudLbl"><input type="checkbox" id="oCloud">☁️ Proveravaj na Cloudflare-u (radi 24/7, i kad je telefon ugašen)</label>
+  <details><summary class="mut">Napredno (samo Cloudflare): zaglavlja za API-je i prijavljene sajtove</summary><label>Jedno zaglavlje po redu, npr. Authorization: Bearer … ili Cookie: …</label><textarea id="hdr" rows="3" autocomplete="off" spellcheck="false"></textarea></details>
+  <div class="row" style="margin-top:12px"><button id="bSave" class="p">Sačuvaj</button><button id="bDup" class="hide">Dupliraj</button><button id="bCancel">Otkaži</button></div>
+ </div>
+</section>
+
+<section id="vDet" class="hide">
+ <div class="row"><button id="dBack">← Nazad</button><button id="dCheck">Proveri</button><button id="dEdit">✎ Izmeni</button></div>
+ <div class="card" style="margin-top:12px"><b id="dTitle"></b><div class="mut" id="dSub"></div><div class="big" id="dVal"></div>
+  <div class="row rng" id="dRange" style="margin:10px 0"></div>
+  <div id="dChart" style="position:relative"></div></div>
+ <div class="card"><b>Statistika</b><div class="grid" id="dStats"></div></div>
+ <div class="card"><b>Promene po danima (poslednjih 14 dana)</b><div id="dBars" style="position:relative;margin-top:8px"></div></div>
+ <div class="card"><b>Dnevnik promena</b><div id="dLog" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:10px"><button id="dCsv">Izvezi CSV</button><button id="dClr" class="d">Obriši dnevnik</button></div></div>
+</section>
+
+<section id="vLog" class="hide"><input id="lq" placeholder="🔍 Pretraži dnevnik (naziv, vrednost…)" style="margin-bottom:8px"><div class="row" id="lgF" style="margin-bottom:6px"></div><div id="lgL"></div></section>
+<section id="vStat" class="hide"><div class="grid" id="sGrid"></div>
+ <div class="card" style="margin-top:12px"><b>Promene — poslednjih 14 dana</b><div id="sBars"></div></div>
+ <div class="card"><b>Najaktivnija (7 dana)</b><div id="sTop"></div></div>
+ <div class="card"><b>Kretanje vrednosti (7 dana)</b><div id="sMov"></div></div>
+ <div class="card"><b>Zdravlje praćenja</b><div id="sHealth"></div></div>
+ <button id="bHelp">❓ Pomoć i saveti</button></section>
+<section id="vHelp" class="hide">
+<details open><summary>🚀 1. Brzi početak (5 minuta)</summary><ol><li>Pritisni <b>＋</b> u donjoj traci.</li><li>Nalepi link sajta i pritisni <b>Učitaj</b>.</li><li>Prstom izaberi broj/tekst koji pratiš (npr. cenu, kurs).</li><li>Izaberi uslov (npr. „manje ili jednako“ 118) i interval.</li><li>Upiši kategoriju i pripadnost (opciono) i <b>Sačuvaj</b>.</li></ol></details>
+<details><summary>🤖 2. Telegram bot</summary><ol><li>U Telegramu otvori <b>@BotFather</b> → <code>/newbot</code> → izaberi ime → dobiješ <b>token</b>.</li><li>U aplikaciji: <b>Više</b> → nalepi token → <b>Proveri token</b>.</li><li>Otvori svog bota i pritisni <b>Start</b> — Chat ID se upiše sam.</li><li>Pritisni <b>Test</b>, pa <b>Sačuvaj</b>. Token čuvaj privatno; ako procuri: BotFather → <code>/revoke</code>.</li></ol></details>
+<details><summary>☁️ 3. Cloudflare — provere 24/7</summary><ol><li>cloudflare.com → besplatan nalog.</li><li><b>Storage &amp; databases → KV → Create</b> (ime „radar“).</li><li><b>Workers &amp; Pages → Create → Worker → Deploy</b> → <b>Edit code</b>: obriši sve, u aplikaciji (Više) pritisni <b>Kopiraj kod za Worker</b>, nalepi, <b>Deploy</b>.</li><li>Worker → <b>Settings → Bindings → Add → KV namespace</b>: ime <b>RADAR</b>.</li><li>Worker → <b>Settings → Trigger events → Cron Triggers</b>: <code>* * * * *</code>.</li><li>U aplikaciji nalepi adresu workera (…workers.dev) → <b>Sačuvaj</b> → <b>☁️ Poveži Cloudflare</b>.</li><li>Posle svake nove verzije koda: ponovo nalepi kod, <b>Deploy</b>, pa opet <b>Poveži Cloudflare</b>.</li></ol></details>
+<details><summary>🌐 4. Šta sve možeš da pratiš</summary><ul><li><b>Cena / kurs / broj:</b> izaberi element na stranici, uslov „manje od…“, „pad ≥ %“, „nova najniža“.</li><li><b>Liste (oglasi, konkursi, vesti):</b> režim „cela stranica“, uslov „nove stavke“.</li><li><b>API / JSON:</b> upiši putanju do vrednosti.</li><li><b>RSS/Atom feed:</b> radi automatski (nove objave sa linkovima).</li><li><b>Stranice sa JavaScript-om:</b> uključi „renderuj“.</li><li><b>Sajtovi sa prijavom / API ključem:</b> Napredno → zaglavlja (<code>Authorization: Bearer …</code>, <code>Cookie: …</code>).</li><li><b>Zaštićeni sajtovi (captcha):</b> Worker sam proba drugi pregledač i render; ako i to ne uspe, javlja jasan razlog. Sajtovi koji traže lični nalog ili slagalicu ne mogu pouzdano da se prate.</li><li>Stari sajtovi sa srpskim slovima (windows-1250) se čitaju ispravno.</li></ul></details>
+<details><summary>📱 5. Dodavanje sajta preko Telegrama</summary><ol><li>Pošalji botu <b>samo link</b> (npr. <code>shop.rs/telefon</code>) — bot prepozna cenu, feed, API ili listu i odmah počne da prati.</li><li>Ili: <code>/dodaj shop.rs/telefon 30 Telefoni</code> (30 = minuta, „Telefoni“ = kategorija).</li><li>Ispod poruke biraš: „Svaka promena“, „Samo nove stavke“, „Pad cene ≥ 5%“, interval 5/15/60 min, ili „Ukloni“.</li><li>Dodatno: <code>/kat 2 Cene</code>, <code>/pripada 2 Firma</code>, <code>/ime 2 Naziv</code>, <code>/ukloni 2</code>, <code>/prag 2 117.5</code>, <code>/interval 2 15</code>.</li><li>Sajt se prati odmah, bez otvaranja aplikacije; kad je otvoriš, pojavi se sa oznakom 📱.</li></ol></details>
+<details><summary>🗂 6. Kategorije, pripadnost, grupisanje, pretraga</summary><ul><li>Svako praćenje ima <b>📁 Kategoriju</b> (vrsta) i <b>👤 Pripadnost</b> (čije je / za koga).</li><li>Na početnom ekranu: <b>🗂 Bez grupisanja / Po kategoriji / Po pripadnosti / Po tipu / Po statusu</b>.</li><li>Dodir na naslov grupe je sklapa; dugmad ⟳ i ⏸/▶ proveravaju ili pauziraju celu grupu.</li><li>Filteri: status, kategorija, pripadnost, izvor (📱 Telegram, ☁️ Cloud).</li><li>Pretraga traži u nazivu, sajtu, kategoriji, pripadnosti, vrednosti i grešci (više reči = sve moraju da se poklope). Posebna pretraga postoji i u Dnevniku.</li><li>U Telegramu: <code>/lista</code> (po kategorijama) i <code>/grupe</code>.</li></ul></details>
+<details><summary>🎯 7. Uslovi obaveštenja</summary><ul><li>Manje/veće/jednako/između/van opsega.</li><li>Pad ili rast za X% od 30-dnevnog ekstrema; nova najniža vrednost.</li><li>Bilo koja promena; sadrži/ne sadrži reč (npr. „rasprodato“ nestane = ponovo na stanju).</li><li>Nove stavke na listi (sa filterom reči).</li><li>Podsetnik ako uslov traje; tihi sati; dnevni izveštaj; utišavanje 1 h/8 h (meni ⋮).</li><li>🧪 „Testiraj uslov“ pokazuje bi li stiglo obaveštenje pre čuvanja.</li></ul></details>
+<details><summary>🛡 8. Manje lažnih alarma</summary><ul><li>Prati samo izabran element, ne celu stranicu.</li><li>Za liste: „ignoriši reči“ (reklama, komentara) i „ignoriši datume i vreme“.</li><li>Aplikacija sama ponovo proveri nagli skok veći od 50% pre alarma.</li><li>Ne šalje alarm dok se uslov ne prekine i ponovo ispuni (nema ponavljanja).</li><li>Provera pri uključivanju Cloudflare-a poredi šta vidi server sa onim što si izabrao.</li></ul></details>
+<details><summary>🔧 9. Rešavanje problema</summary><ul><li>Prvo: Više → <b>🩺 Dijagnostika</b>.</li><li>„Element nije pronađen“: sajt je promenio izgled — izaberi element ponovo.</li><li>„Sajt traži proveru“: uključi „renderuj“ (Cloudflare Account ID + API token u Više) ili probaj drugu adresu iste stranice.</li><li>Bot ćuti: proveri Cron Trigger, KV vezivanje RADAR i pritisni „Poveži Cloudflare“ ponovo.</li><li>Besplatni Cloudflare: oko 1000 KV upisa dnevno — za desetak praćenja koristi interval 5 min ili duže.</li></ul></details>
+<details><summary>💾 10. Backup i prenos</summary><ul><li>⋮ meni → <b>Izvezi sve</b> čuva praćenja u fajl; „Uvezi“ ih vraća na drugom telefonu.</li><li>Tema, boja i kompaktan prikaz su u ⋮ meniju.</li><li>Dugme nazad na telefonu vraća korak; dvaput brzo na početnom ekranu izlazi iz aplikacije.</li></ul></details>
+</section>
+<section id="vSet" class="hide">
+ <div class="card">
+  <b>🤖 Telegram bot</b>
+  <ol class="mut">
+   <li>U Telegramu otvori <b>@BotFather</b> → pošalji <b>/newbot</b> → izaberi ime. Dobijaš <b>token</b>.</li>
+   <li>Nalepi token ispod i pritisni <b>Proveri token</b>.</li>
+   <li>Otvori svog bota u Telegramu i pošalji mu <b>/start</b>.</li>
+   <li>Pritisni <b>Pronađi chat</b>, pa <b>Test</b>.</li>
+  </ol>
+  <label>Token</label><input id="tgT" autocomplete="off" placeholder="123456:ABC...">
+  <label>Chat ID (broj, npr. 123456789 — ne link!)</label><input id="tgC" inputmode="numeric" placeholder="popuni se sam posle „Pronađi chat“"><a id="botLink" class="hide" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px"></a>
+  <div class="row" style="margin-top:8px"><button id="bGetMe">Proveri token</button><button id="bFind">Pronađi chat</button><button id="bTest">Test</button></div>
+  <label class="ck"><input type="checkbox" id="cmd">Komande u Telegramu: /status, /proveri, /zadnje, /pauza, /nastavi</label>
+  <label class="ck"><input type="checkbox" id="dgOn">Dnevni izveštaj u</label>
+  <input type="time" id="dgAt" style="max-width:140px">
+ </div>
+ <div class="card">
+  <b>🌙 Tihi sati</b>
+  <div class="mut">U tom periodu nema zvuka ni vibracije, a Telegram stiže bez zvuka. Alarmi se i dalje šalju.</div>
+  <label class="ck"><input type="checkbox" id="qOn">Uključi tihe sate</label>
+  <div class="row"><input type="time" id="qFrom"><input type="time" id="qTo"></div>
+ </div>
+ <div class="card">
+  <b>⚙ Ostalo</b>
+  <label class="ck"><input type="checkbox" id="sndOn">Zvuk alarma</label>
+  <label class="ck"><input type="checkbox" id="wake">Drži ekran uključen dok je stranica otvorena (troši bateriju)</label>
+  <label>Zadati interval za nova praćenja</label>
+  <select id="defIv"><option value="1">1 minut</option><option value="5">5 minuta</option><option value="15">15 minuta</option><option value="30">30 minuta</option><option value="60">1 sat</option></select>
+  </div>
+ <div class="card">
+  <b>☁️ Cloudflare — provere 24/7 i Telegram komande</b>
+  <div class="mut">Praćenja se proveravaju na Cloudflare-u i kad je telefon ugašen. Besplatno. Nazivi menija se mogu malo razlikovati.</div>
+  <ol class="mut">
+   <li><b>Storage &amp; databases → KV → Create</b> (npr. ime „radar“).</li>
+   <li><b>Workers &amp; Pages → Create → Worker → Deploy</b>, pa <b>Edit code</b>: obriši sve, nalepi kod (dugme ispod), <b>Deploy</b>.</li>
+   <li>Worker → <b>Settings → Bindings → Add → KV namespace</b>: ime promenljive <b>RADAR</b>, izaberi svoj KV.</li>
+   <li>Worker → <b>Settings → Trigger events → Cron Triggers → Add</b>: <b>* * * * *</b> (svaki minut).</li>
+   <li>Nalepi adresu workera (…workers.dev) ispod, sačuvaj podešavanja i pritisni <b>Poveži Cloudflare</b>.</li>
+  </ol>
+  <div class="row"><button id="bPxCode">Kopiraj kod za Worker</button><button id="bPxTest">Testiraj proxy</button><button id="bCloud" class="p">☁️ Poveži Cloudflare</button></div>
+  <label>Jina API ključ za renderovanje (besplatan na jina.ai, opciono)</label><input id="jinaKey" autocomplete="off" placeholder="jina_...">
+  <label>ILI Cloudflare Account ID</label><input id="cfAcc" autocomplete="off" placeholder="32 znaka iz adrese dash.cloudflare.com/…">
+  <label>Cloudflare API token (dozvola „Browser Rendering – Edit“)</label><input id="cfTok" autocomplete="off">
+  <div class="mut">Posle unosa ponovo pritisni „Kopiraj kod za Worker“ i nalepi novi kod u Cloudflare (Deploy). Renderovanje troši dnevnu kvotu Cloudflare-a (besplatno ograničena), pa ga koristi za stranice koje se retko proveravaju.</div>
+  <label>Ključ za Cloudflare (mora biti isti kao KEY u Workeru; ako ga postavljaš ručno, upiši ga ovde)</label><input id="cfKeyIn" autocomplete="off">
+  <label>Adresa workera</label><input id="pxHost" placeholder="https://moj-proxy.ime.workers.dev" inputmode="url">
+  <textarea id="pxCode" readonly class="hide" rows="5" style="width:100%;margin-top:8px;background:#202a3d;color:var(--tx);border:1px solid var(--line);border-radius:8px;font:12px monospace"></textarea>
+ </div>
+ <div class="row"><button id="bSS" class="p">Sačuvaj podešavanja</button><button id="bBack">Nazad</button><button id="bDiag">🩺 Dijagnostika</button></div>
+ <div class="mut" id="setMsg" style="margin:8px 0"></div>
+ <div class="card"><b>💾 Rezervna kopija</b><div class="row" style="margin-top:8px"><button id="bExp">Izvezi</button><button id="bImp">Uvezi</button></div><input type="file" id="fImp" class="hide" accept=".json"></div>
+</section>
+</main>
+<nav id="tabs"><button data-v="vHome"><i>🏠</i>Praćenja</button><button data-v="vLog"><i>🔔</i>Dnevnik</button><button id="tNew" class="fab" aria-label="Novo praćenje">＋</button><button data-v="vStat"><i>📊</i>Pregled</button><button data-v="vSet"><i>⚙️</i>Više</button></nav>
+<div id="toast"></div><button id="toTop" class="hide" aria-label="Na vrh">⬆</button>
+<div id="sheet" class="hide"><div class="sh"><b>Meni</b><div id="shL"></div></div></div>
+
+<script type="text/plain" id="wsrc">
+// Web Radar — Cloudflare Worker: provere 24/7 + Telegram komande + proxy.
+// Potrebno: KV vezivanje sa imenom RADAR i Cron Trigger "* * * * *".
+let KEY="__KEY__",ACC="__ACC__",TOK="__TOK__";
+let SUB=0,LIM=44;/* Besplatni plan: najviše 50 spoljnih zahteva (fetch + KV) po pokretanju; Workers Paid: postavi SUBLIM=900 */
+const cfg=env=>{SUB=0;if(env.KEY)KEY=String(env.KEY);if(env.ACC)ACC=String(env.ACC);if(env.TOK)TOK=String(env.TOK);LIM=+env.SUBLIM>0?+env.SUBLIM:44};
+const isPh=v=>!v||/^__[A-Z]+__$/.test(String(v));
+const canRender=()=>!isPh(ACC)&&!isPh(TOK);
+/* fetch za sajtove: broji zahteve i staje pre limita (provera se tada samo preskoči, nije greška) */
+const F=(u,o)=>{if(SUB>=LIM){const e=new Error('limit zahteva');e.skipSub=true;throw e}SUB++;return fetch(u,o)};
+const timed=(p,ms)=>{let t;return Promise.race([p,new Promise((_,rj)=>{t=setTimeout(()=>rj(new Error('Provera traje predugo')),ms)})]).finally(()=>clearTimeout(t))};
+const CORS={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
+const UA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36";
+const RT=["last","hit","armed","alertT","hist","chg","seen","sig","news","err","fails","n","nf","t","log","okT","errT","errAlert"];
+const CFG=["id","name","mode","url","selector","label","attr","lk","lv","kind","val","val2","iv","rep","tg","render","on","ign","igd","cloud","created","cfgT","cat","own","src","hdr"];
+const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{...CORS,"content-type":"application/json"}});
+
+/* ---------- parsing (isto kao u aplikaciji) ---------- */
+const CYR={а:'a',б:'b',в:'v',г:'g',д:'d',ђ:'dj',е:'e',ж:'z',з:'z',и:'i',ј:'j',к:'k',л:'l',љ:'lj',м:'m',н:'n',њ:'nj',о:'o',п:'p',р:'r',с:'s',т:'t',ћ:'c',у:'u',ф:'f',х:'h',ц:'c',ч:'c',џ:'dz',ш:'s'};
+const fold=s=>String(s).toLowerCase().replace(/đ/g,'dj').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[а-џ]/g,c=>CYR[c]||c);
+const kws=v=>String(v||'').split(',').map(x=>fold(x).trim()).filter(Boolean);
+const anyKw=(t,k)=>{const f=fold(t);return k.some(x=>f.includes(x))};
+const fmt=n=>(Math.round(n*10000)/10000).toString().replace('.',',');
+function parseNum(s){
+  const m=String(s).replace(/\u00a0/g,' ').match(/-?\d[\d.,\s]*/);if(!m)return null;
+  let t=m[0].replace(/\s+/g,'').replace(/[.,]+$/,'');
+  const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
+  if(c>-1&&d>-1){t=c>d?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'')}
+  else if(c>-1){t=(t.match(/,/g).length>1)?t.replace(/,/g,''):t.replace(',','.')}
+  else if(d>-1){if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'')}
+  const n=parseFloat(t);return isFinite(n)?n:null;
+}
+const ENT={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ',ndash:'–',mdash:'—',euro:'€',copy:'©',scaron:'š',Scaron:'Š',zcaron:'ž',Zcaron:'Ž',ccaron:'č',Ccaron:'Č',cacute:'ć',Cacute:'Ć',dstrok:'đ',Dstrok:'Đ'};
+const dec=s=>s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi,(m,e)=>{
+  if(e[0]==='#'){const n=e[1].toLowerCase()==='x'?parseInt(e.slice(2),16):+e.slice(1);try{return String.fromCodePoint(n)}catch(x){return m}}
+  return ENT[e]??ENT[e.toLowerCase()]??m});
+const VOL=/(posete|pregled[a-z]*:|views?:|danas je|online|\d{1,2}:\d{2}:\d{2}|©|copyright)/i;
+const DATEX=/\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\.?|\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{1,2}\.\s?(januar|februar|mart|april|maj|jun|jul|avgust|septembar|oktobar|novembar|decembar)[a-z]*\.?(\s?\d{4}\.?)?/gi;
+const isFeed=t=>/^<\?xml|^<rss|^<feed/i.test(t)&&/<(item|entry)[\s>]/i.test(t);
+function feedLines(x){const o=[],re=/<(item|entry)[\s>][\s\S]*?<\/\1>/gi;let b;while((b=re.exec(x))&&o.length<200){const tt=(b[0].match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1];if(tt)o.push(dec(tt.replace(/<!\[CDATA\[|\]\]>/g,'')).replace(/<[^>]*>/g,' '))}return o}
+function jsonLines(o){const out=[];(function w(v,p){if(out.length>=300)return;if(v!==null&&typeof v==='object'){for(const k of Object.keys(v).slice(0,200))w(v[k],p?p+(Array.isArray(v)?'['+k+']':'.'+k):k)}else out.push(p+': '+v)})(o,'');return out}
+function pageLines(html,m){
+  const t0=html.trimStart();let pre=null;
+  if(isFeed(t0))pre=feedLines(html);else if(/^[\[{]/.test(t0)){try{pre=jsonLines(JSON.parse(t0))}catch(e){}}
+  let h='';
+  if(!pre){h=html.replace(/<!--[\s\S]*?-->/g,' ').replace(/<(script|style|noscript|nav|footer|svg|select|button|form|head)\b[\s\S]*?<\/\1\s*>/gi,' ');
+    h=h.replace(/<br\s*\/?>/gi,'\n').replace(/<\/?(p|div|li|tr|h[1-6]|article|section|ul|ol|table|dd|dt|header|aside|a)\b[^>]*>/gi,'\n').replace(/<\/(td|th)\s*>/gi,' ').replace(/<[^>]*>/g,'')}
+  const loose=!!pre,seen=new Set(),out=[],k=m.ign?kws(m.ign):null;
+  for(let l of (pre||dec(h).split('\n'))){
+    l=l.replace(/\s+/g,' ').trim();if(m.igd)l=l.replace(DATEX,' ').replace(/\s+/g,' ').trim();
+    if(!l||(k&&k.length&&anyKw(l,k))||l.length>(loose?300:220)||(!loose&&(l.length<10||VOL.test(l)||!/[A-Za-zА-Яа-яČĆŽŠĐčćžšđ]/.test(l))))continue;
+    const f=fold(l);if(seen.has(f))continue;seen.add(f);out.push(l);
+  }
+  out.loose=loose;return out;
+}
+function findPrice(html){
+  const pats=[/<meta[^>]+(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["'][^>]*content=["']([^"']+)["']/i,/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name|itemprop)=["'](?:product:price:amount|og:price:amount|price)["']/i,/itemprop=["']price["'][^>]*content=["']([^"']+)["']/i,/"price"\s*:\s*"?(\d[\d.,]*)"?/i];
+  for(const re of pats){const x=html.match(re);if(x&&parseNum(x[1])!=null){const c=html.match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/)||html.match(/product:price:currency["'][^>]*content=["']([A-Z]{3})/i);return x[1]+(c?' '+c[1]:'')}}
+  return null}
+function autoSel(html,sel){
+  const t=sel.slice(1);
+  if(t==='title'){const x=html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);if(x)return dec(x[1]).replace(/\s+/g,' ').trim();throw new Error('Naslov nije pronađen')}
+  if(t==='price'){const p=findPrice(html);if(p)return p;throw new Error('Cena nije pronađena automatski (sajt je promenio izgled?)')}
+  throw new Error('Nepoznat automatski izbor')}
+
+/* ---------- uslovi ---------- */
+const needNum=k=>['le','lt','ge','gt','eq','between','outside','drop_pct','rise_pct','newmin'].includes(k);
+const SYM={le:'≤',lt:'<',ge:'≥',gt:'>',eq:'='};
+function condText(m){const k=m.kind,v=m.val,w=m.val2;
+  if(SYM[k])return 'broj '+SYM[k]+' '+v;
+  if(k==='between')return 'između '+v+' i '+w;if(k==='outside')return 'van opsega '+v+'–'+w;
+  if(k==='drop_pct')return 'pad ≥ '+v+'% od maksimuma';if(k==='rise_pct')return 'rast ≥ '+v+'% od minimuma';
+  if(k==='newmin')return 'nova najniža vrednost';if(k==='change')return 'bilo koja promena';
+  if(k==='contains')return 'sadrži: '+v;if(k==='missing')return 'ne sadrži: '+v;
+  return 'nove stavke'+(v?' ('+v+')':'')}
+const histVals=m=>{const lim=Date.now()-30*864e5;return(m.hist||[]).filter(h=>h[0]>=lim).map(h=>h[1])};
+function evalVal(m,val,prev){
+  const k=m.kind;
+  if(needNum(k)){
+    const n=parseNum(val);if(n==null)return{err:'Vrednost nije broj: „'+String(val).slice(0,40)+'“'};
+    const a=parseNum(m.val),b=parseNum(m.val2),h=histVals(m);let hit;
+    switch(k){case'le':hit=n<=a;break;case'lt':hit=n<a;break;case'ge':hit=n>=a;break;case'gt':hit=n>a;break;case'eq':hit=n===a;break;
+      case'between':hit=n>=Math.min(a,b)&&n<=Math.max(a,b);break;case'outside':hit=n<Math.min(a,b)||n>Math.max(a,b);break;
+      case'drop_pct':{const r=h.length?Math.max(...h):null;hit=r>0&&(r-n)/r*100>=a;break}
+      case'rise_pct':{const r=h.length?Math.min(...h):null;hit=r>0&&(n-r)/r*100>=a;break}
+      case'newmin':hit=h.length>=2&&n<Math.min(...h);break}
+    return{hit:!!hit,num:n};
+  }
+  if(k==='change')return{hit:prev!=null&&prev!==val};
+  const has=anyKw(val,kws(m.val));return{hit:k==='contains'?has:!has};
+}
+function getPath(o,p){
+  const re=/\[(\d+)\]|\["((?:[^"\\]|\\.)*)"\]|\.?([A-Za-z_$][\w$]*)/g;let m,cur=o,parent=null;
+  while((m=re.exec(p))){parent=cur;const k=m[1]!==undefined?+m[1]:m[2]!==undefined?JSON.parse('"'+m[2]+'"'):m[3];
+    if(cur==null||typeof cur!=='object'||!(k in cur))return{ok:false};cur=cur[k]}
+  return{ok:true,v:cur,parent};
+}
+
+/* ---------- dohvatanje i izdvajanje ---------- */
+const okTarget=h=>{try{const t=new URL(h);return /^https?:$/.test(t.protocol)&&!/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(t.hostname)&&!t.hostname.endsWith('.local')}catch(e){return false}};
+const UAS=[UA,'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'];
+const BLOCK=/just a moment|attention required|enable javascript and cookies|captcha|access denied|are you a robot|cf-chl|ddos protection/i;
+async function bodyText(r){
+  const u8=new Uint8Array((await r.arrayBuffer()).slice(0,4e6));
+  let cs=((r.headers.get('content-type')||'').match(/charset=["']?([\w-]+)/i)||[])[1];
+  if(!cs){const head=new TextDecoder('latin1').decode(u8.slice(0,3000));cs=(head.match(/<meta[^>]+charset=["']?([\w-]+)/i)||head.match(/encoding=["']([\w-]+)/i)||[])[1]}
+  try{return new TextDecoder(cs||'utf-8').decode(u8)}catch(e){return new TextDecoder('utf-8').decode(u8)}
+}
+function hdrs(m,ua){
+  const h={'user-agent':ua,accept:'text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,*/*;q=0.8','accept-language':'sr,en;q=0.8','cache-control':'no-cache'};
+  if(m.hdr)String(m.hdr).split('\n').forEach(l=>{const i=l.indexOf(':');if(i>0){const k=l.slice(0,i).trim().toLowerCase(),v=l.slice(i+1).trim();if(/^[a-z0-9-]+$/.test(k)&&!/^(host|content-length)$/.test(k))h[k]=v}});
+  return h}
+async function direct(m){
+  let err;
+  for(const ua of UAS){
+    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);
+      const r=await F(m.url,{redirect:'follow',signal:ac.signal,headers:hdrs(m,ua)});clearTimeout(t);
+      const tx=await bodyText(r);
+      if(r.ok&&!(tx.length<6000&&BLOCK.test(tx)))return tx;
+      err=new Error(r.ok?'Sajt traži proveru (captcha/zaštita)':'HTTP '+r.status);
+      if(!r.ok&&![401,403,429,503].includes(r.status))break;
+    }catch(e){if(e.skipSub)throw e;err=new Error(e.name==='AbortError'?'Sajt ne odgovara (15 s)':'Veza sa sajtom nije uspela');}
+  }
+  throw err}
+async function rendered(url,S){
+  if(canRender()){
+    const rr=await F('https://api.cloudflare.com/client/v4/accounts/'+ACC+'/browser-rendering/content',{method:'POST',headers:{authorization:'Bearer '+TOK,'content-type':'application/json'},body:JSON.stringify({url,gotoOptions:{waitUntil:'networkidle0',timeout:30000}})});
+    const tx=await rr.text();let o;try{o=JSON.parse(tx)}catch(e){}
+    if(!rr.ok)throw new Error('render HTTP '+rr.status);return o&&typeof o.result==='string'?o.result:tx;
+  }
+  const jk=(S&&S.set&&S.set.jinaKey)||'',h={'x-respond-with':'html','x-return-format':'html','x-no-cache':'true'};
+  if(jk){h.authorization='Bearer '+jk;h['x-engine']='browser'}
+  const r=await F('https://r.jina.ai/'+url,{headers:h});if(!r.ok)throw new Error('render HTTP '+r.status);return(await r.text()).slice(0,4e6)}
+async function getText(m,S){
+  if(!okTarget(m.url))throw new Error('Adresa nije dozvoljena');
+  if(m.render&&m.mode!=='json')return await rendered(m.url,S);
+  try{return await direct(m)}
+  catch(e){
+    if(e.skipSub)throw e;
+    if(/captcha|zaštit|HTTP (401|403|429|503)/.test(e.message)){try{return await rendered(m.url,S)}catch(e2){if(e2.skipSub)throw e2;throw new Error(e.message+' — ni render nije uspeo ('+e2.message+')')}}
+    throw e}
+}
+const variants=s=>[...new Set([s,s.replace(/>tbody:nth-child\(\d+\)/g,''),s.replace(/^body>/,''),s.replace(/>tbody:nth-child\(\d+\)/g,'').replace(/^body>/,'')])];
+async function grab(html,sel,attr){
+  let f=false,b='',d=false;
+  try{await new HTMLRewriter().on(sel,{element(e){if(f)return;f=true;if(attr)b=e.getAttribute(attr)||'';e.onEndTag(()=>{d=true})},text(t){if(f&&!d&&!attr)b+=t.text}}).transform(new Response(html)).text()}catch(e){return null}
+  return f?dec(b).replace(/\s+/g,' ').trim():null;
+}
+async function extractEl(html,m){
+  if(m.selector&&m.selector[0]==='@')return autoSel(html,m.selector);
+  let val=null,used=null;
+  for(const s of variants(m.selector)){val=await grab(html,s,m.attr);if(val!==null){used=s;break}}
+  if(val===null)throw new Error('Element nije pronađen (sajt serveru izgleda drugačije ili je promenio izgled)');
+  if(m.label){const i=used.lastIndexOf('>tr:nth-child');
+    if(i>-1){const e=used.indexOf('>',i+1),tr=e>-1?used.slice(0,e):used,l=await grab(html,tr+'>:nth-child(1)');
+      if(l!==null&&l.slice(0,60)!==m.label)throw new Error('Red u tabeli se promenio (očekivano „'+m.label+'“, nađeno „'+l.slice(0,60)+'“)')}}
+  return val;
+}
+async function readOnce(m,S){
+  const html=await getText(m,S);
+  if(m.mode==='json'){
+    let o;try{o=JSON.parse(html.trim())}catch(e){throw new Error('Odgovor nije JSON')}
+    const r=getPath(o,m.selector);
+    if(!r.ok||r.v==null||typeof r.v==='object')throw new Error('Podatak nije pronađen (izvor je promenio strukturu)');
+    if(m.lk&&r.parent&&r.parent[m.lk]!==m.lv)throw new Error('Red u podacima se promenio (očekivano '+m.lk+'='+m.lv+')');
+    const val=String(r.v);return Object.assign({val},evalVal(m,val,m.last));
+  }
+  if(m.mode==='page'){
+    const L=pageLines(html,m);if(L.length<(L.loose?1:3))throw new Error('Na stranici nema čitljivog teksta (JavaScript stranica? uključi „renderuj“)');
+    const old=new Set(m.seen||[]),fl=L.map(fold),sig=fl.slice().sort().join('|');
+    if(m.kind==='newlines'){
+      const items=m.seen?L.filter((l,i)=>!old.has(fl[i])):[],k=kws(m.val),m2=k.length?items.filter(x=>anyKw(x,k)):items;
+      return{val:L.length+' stavki',hit:m2.length>0,items:m2,L,fl,sig,links:m2.length?linkMap(html,m.url):null};
+    }
+    const r=m.kind==='change'?{hit:m.sig!=null&&m.sig!==sig}:evalVal(m,L.join(' \n '),null);
+    return Object.assign(r,{val:L.length+' stavki',L,fl,sig});
+  }
+  const val=await extractEl(html,m);return Object.assign({val},evalVal(m,val,m.last));
+}
+
+/* ---------- vreme, tihi sati, Telegram ---------- */
+const hm=s=>{const[a,b]=String(s||'0:0').split(':');return(+a||0)*60+(+b||0)};
+function local(tz){
+  const mk=z=>new Intl.DateTimeFormat('en-GB',{timeZone:z,hour12:false,hour:'2-digit',minute:'2-digit',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  let p;try{p=mk(tz||'UTC')}catch(e){p=mk('UTC')}
+  const g=t=>p.find(x=>x.type===t).value;
+  return{min:(+g('hour')%24)*60+(+g('minute')),day:g('year')+'-'+g('month')+'-'+g('day')};
+}
+function quiet(s){if(!s.qOn)return false;const x=local(s.tz).min,f=hm(s.qFrom),t=hm(s.qTo);return f===t?false:f<t?(x>=f&&x<t):(x>=f||x<t)}
+/* ---------- formatiranje poruka ---------- */
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const escA=s=>esc(s).replace(/"/g,'&quot;');
+const ago=t=>{if(!t)return'—';const s=Math.max(0,(Date.now()-t)/1000|0);if(s<60)return s+' s';if(s<3600)return(s/60|0)+' min';if(s<86400)return(s/3600|0)+' h '+(s%3600/60|0)+' min';return(s/86400|0)+' d '+(s%86400/3600|0)+' h'};
+const tmf=(t,tz)=>{try{return new Date(t).toLocaleString('sr-RS',{timeZone:tz||'UTC',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return new Date(t).toISOString().slice(0,16)}};
+const sg=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const pc=(a,b)=>a?Math.round((b-a)/Math.abs(a)*10000)/100:null;
+function delta(a,b){if(a==null||b==null||isNaN(a)||isNaN(b))return'';const d=b-a,p=pc(a,b);return(d>0?'▲ ':d<0?'▼ ':'= ')+sg(d)+(p!=null&&d?' ('+(p>0?'+':'−')+fmt(Math.abs(p))+'%)':'')}
+function stats(m,days){const lim=Date.now()-days*864e5,v=(m.hist||[]).filter(h=>h[0]>=lim).map(h=>h[1]);if(!v.length)return null;return{min:Math.min(...v),max:Math.max(...v),avg:v.reduce((a,b)=>a+b,0)/v.length,n:v.length,first:v[0],last:v[v.length-1]}}
+const SPK='▁▂▃▄▅▆▇█';
+function spark(m,days,w){const now=Date.now(),a=now-days*864e5,h=(m.hist||[]).filter(x=>x[0]>=a);if(h.length<2)return'';
+  const mn=Math.min(...h.map(x=>x[1])),mx=Math.max(...h.map(x=>x[1])),st=(now-a)/w;let o='',j=0,cur=h[0][1];
+  for(let i=0;i<w;i++){const e=a+(i+1)*st;while(j<h.length&&h[j][0]<=e){cur=h[j][1];j++}o+=SPK[mx===mn?3:Math.round((cur-mn)/(mx-mn)*7)]}return o}
+function gapText(m,n){const a=parseNum(m.val),b=parseNum(m.val2),k=m.kind;if(n==null||a==null)return'';
+  if(k==='le'||k==='lt'){const d=a-n;return d>=0?'ispod praga za '+fmt(d):'iznad praga za '+fmt(-d)}
+  if(k==='ge'||k==='gt'){const d=n-a;return d>=0?'iznad praga za '+fmt(d):'ispod praga za '+fmt(-d)}
+  if(k==='between'&&b!=null)return(n>=Math.min(a,b)&&n<=Math.max(a,b))?'unutar opsega':'van opsega';return''}
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+const link=m=>'🔗 <a href="'+escA(m.url)+'">'+esc(host(m.url))+'</a>';
+const uptime=m=>m.n?Math.round((1-(m.nf||0)/m.n)*1000)/10:null;
+const muted=S=>(S.set.muteUntil||0)>Date.now();
+const kb=m=>{const id=String(m.id);if(id.length>40)return{inline_keyboard:[[{text:'🔗 Otvori sajt',url:m.url}]]};
+  return{inline_keyboard:[[{text:'🔗 Otvori sajt',url:m.url},{text:'ℹ️ Detalji',callback_data:'inf:'+id}],[{text:'📈 Istorija',callback_data:'his:'+id},{text:'🔄 Proveri sad',callback_data:'chk:'+id}],[{text:m.on===false?'▶ Nastavi':'⏸ Pauziraj',callback_data:'pz:'+id},{text:'🔕 Utišaj 1 h',callback_data:'mt:1'}]]}};
+function brief(m,S){
+  const n=parseNum(m.last),ch=m.chg||[],lc=ch[ch.length-1],pn=lc?parseNum(lc.a):null,st=m.on===false?'⏸':m.err?'⚠️':m.hit?'✅':'▫️';
+  let t=st+' <b>'+esc(m.name)+'</b>\n';
+  t+=m.mode==='page'?'   📄 '+esc(m.last||'—'):'   💰 <b>'+esc(m.last==null?'—':m.last)+'</b>'+(lc&&pn!=null&&n!=null?'  '+delta(pn,n):'');
+  const g=gapText(m,n);t+='\n   🎯 '+esc(condText(m))+(g?' · '+g:'')+'\n';
+  const s1=stats(m,1);t+='   🕒 pre '+ago(m.t)+(s1&&s1.n>1?' · 24 h: '+fmt(s1.min)+'–'+fmt(s1.max):'');
+  if(m.err)t+='\n   ❗ '+esc(String(m.err).slice(0,100));return t}
+function infoHtml(m,S){
+  const tz=S.set.tz,ch=m.chg||[],lc=ch[ch.length-1],up=uptime(m),now=Date.now();
+  let t=brief(m,S)+'\n\n';
+  const row=(l,d)=>{const s=stats(m,d);return s&&s.n>1?'   '+l+': min '+fmt(s.min)+' · max '+fmt(s.max)+' · ⌀ '+fmt(s.avg)+' ('+s.n+' mer.)\n':''};
+  const st=row('24 h',1)+row('7 d',7)+row('30 d',30);if(st)t+='📊 <b>Statistika</b>\n'+st;
+  const sp=spark(m,7,28);if(sp)t+='📈 7 d  <code>'+sp+'</code>\n';
+  t+='🔁 Promena: 24 h '+ch.filter(c=>c.t>=now-864e5).length+' · 7 d '+ch.filter(c=>c.t>=now-7*864e5).length+(lc?' · poslednja pre '+ago(lc.t)+' ('+esc(lc.a)+' → '+esc(lc.b)+')':'')+'\n';
+  if(m.mode==='page'&&m.news&&m.news.length)t+='🆕 Poslednje stavke:\n'+m.news.slice(0,5).map(x=>'• '+esc(x.x.slice(0,100))).join('\n')+'\n';
+  t+='🧪 Provera: '+(m.n||0)+' ukupno'+(up!=null?' · uspešnost '+fmt(up)+'%':'')+(m.nf?' · neuspešnih '+m.nf:'')+'\n';
+  if(m.cat||m.own)t+='🗂 '+(m.cat?'📁 '+esc(m.cat):'')+(m.own?' · 👤 '+esc(m.own):'')+'\n';
+  t+='⏱ Interval '+m.iv+' min · '+({el:'element',json:'JSON',page:'cela stranica'}[m.mode]||m.mode)+(m.render?' · render':'')+'\n';
+  if(m.okT)t+='✔️ Poslednja uspešna: pre '+ago(m.okT)+'\n';
+  if(m.created)t+='🗓 Praćeno od '+tmf(m.created,tz)+'\n';
+  return t+link(m)}
+function alertMsg(S,m,r,prev){
+  const n=r.num,pn=parseNum(prev||''),h=stats(m,30),g=gapText(m,n);
+  let t='<b>✅ '+esc(m.name)+'</b> — uslov ispunjen\n💰 <b>'+esc(r.val)+'</b>'+(prev!=null&&prev!==r.val&&m.mode!=='page'?'   (bilo '+esc(prev)+(pn!=null&&n!=null?', '+delta(pn,n):'')+')':'')+'\n🎯 '+esc(condText(m))+(g?' · '+g:'')+'\n';
+  if(h&&h.n>1)t+='📊 30 d: min '+fmt(h.min)+' · max '+fmt(h.max)+' · ⌀ '+fmt(h.avg)+'\n';
+  const sp=spark(m,7,22);if(sp)t+='📈 7 d  <code>'+sp+'</code>\n';
+  return t+'🕒 '+tmf(Date.now(),S.set.tz)+' · provera #'+(m.n||0)+'\n'+link(m)}
+function linkMap(html,base){const mp=new Map();
+  if(isFeed(html.trimStart())){const re2=/<(item|entry)[\s>][\s\S]*?<\/\1>/gi;let b;while((b=re2.exec(html))){const tt=(b[0].match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1],lk=(b[0].match(/<link[^>]*href=["']([^"']+)["']/i)||b[0].match(/<link[^>]*>([^<\s]+)<\/link>/i)||[])[1];if(tt&&lk){try{mp.set(fold(dec(tt.replace(/<!\[CDATA\[|\]\]>/g,'')).replace(/<[^>]*>/g,' ').trim()),new URL(dec(lk),base).href)}catch(e){}}}return mp}
+  const re=/<a\b[^>]*?href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a\s*>/gi;let x,n=0;
+  while((x=re.exec(html))&&n++<3000){const t=dec(x[2].replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim();if(t.length<5)continue;let u;try{u=new URL(dec(x[1]),base).href}catch(e){continue}if(!/^https?:/.test(u))continue;const f=fold(t);if(!mp.has(f))mp.set(f,u)}return mp}
+function linkFor(mp,l){if(!mp)return null;const f=fold(l);if(mp.has(f))return mp.get(f);for(const[k,v]of mp)if(k.length>=12&&(f.includes(k)||k.includes(f)))return v;return null}
+
+/* ---------- Telegram ---------- */
+async function tgRaw(S,method,body){try{SUB++;const r=await fetch('https://api.telegram.org/bot'+S.set.tgT+'/'+method,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});return await r.json()}catch(e){return{ok:false,description:String(e.message||e)}}}
+async function tg(S,text,silent,markup){
+  if(!S.set.tgT||!S.set.tgC)return false;
+  const b={chat_id:S.set.tgC,text:text.slice(0,4000),parse_mode:'HTML',disable_notification:!!silent,disable_web_page_preview:true};if(markup)b.reply_markup=markup;
+  let j=await tgRaw(S,'sendMessage',b);
+  if(!j.ok&&/parse|entit/i.test(j.description||'')){b.parse_mode=undefined;b.text=text.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').slice(0,4000);j=await tgRaw(S,'sendMessage',b)}
+  S.tgErr=j.ok?'':(j.description||'greška');return!!j.ok}
+function splitLong(text){
+  const parts=[];let cur='';for(const p of text.split('\n\n')){if(cur&&(cur+'\n\n'+p).length>3800){parts.push(cur);cur=p}else cur=cur?cur+'\n\n'+p:p}if(cur)parts.push(cur);return parts}
+async function tgLong(S,text,silent,markup){
+  const parts=splitLong(text);
+  let ok=true;for(let i=0;i<parts.length;i++)ok=(await tg(S,parts[i],silent,i===parts.length-1?markup:undefined))&&ok;return ok}
+/* Poruke se najpre stavljaju u red (S.q) i šalju TEK POSLE uspešnog upisa stanja:
+   ako upis ne uspe (npr. KV kvota), alarm se ne šalje u krug svakog minuta. */
+async function notify(S,m,html,markup,silent){
+  if(m.tg===false||muted(S))return;(S.q=S.q||[]).push({text:html,silent:!!silent||quiet(S.set),markup})}
+async function deliver(S){
+  const q=S.q||[];S.q=[];let ch=await flushOut(S);
+  for(const it of q){if(!(await tg(S,it.text,it.silent,it.markup))){S.out=S.out||[];S.out.push({t:Date.now(),text:it.text,silent:it.silent,markup:it.markup,n:1});while(S.out.length>20)S.out.shift();ch=true}}
+  return ch}
+async function flushOut(S){
+  const q=S.out;if(!q||!q.length)return false;let ch=false;
+  while(q.length){const it=q[0];if(Date.now()-it.t>864e5||it.n>=40){q.shift();ch=true;continue}
+    if(await tg(S,it.text,it.silent,it.markup)){q.shift();ch=true}else{it.n++;ch=true;break}}
+  return ch}
+const lg=(m,S,s)=>{m.log=(m.log||[]).concat([tmf(Date.now(),S.set.tz)+' '+s]).slice(-10)};
+
+/* ---------- provera jednog praćenja ---------- */
+async function arm(S,m,r,prev,now){
+  if(r.hit&&m.armed!==false){m.armed=false;m.alertT=now;lg(m,S,'ALARM '+r.val);await notify(S,m,alertMsg(S,m,r,prev),kb(m))}
+  else if(!r.hit){if(m.armed===false&&m.clr!==false&&m.kind!=='change')await notify(S,m,'ℹ️ <b>'+esc(m.name)+'</b> — uslov više nije ispunjen\n💰 '+esc(r.val)+' · '+esc(condText(m))+'\n'+link(m),kb(m),true);m.armed=true}
+  else if(m.rep>0&&now-(m.alertT||0)>=m.rep*60000){m.alertT=now;await notify(S,m,'⏰ <b>Podsetnik: '+esc(m.name)+'</b>\n💰 '+esc(r.val)+' · uslov je i dalje ispunjen ('+esc(condText(m))+')\n'+link(m),kb(m))}
+}
+async function check(m,S){
+  let skip=false;
+  try{
+    const r=await timed(readOnce(m,S),45000);if(r.err)throw new Error(r.err);
+    const prev=m.last,pn=parseNum(prev||'');
+    if(m.mode!=='page'&&r.num!=null&&pn&&Math.abs(r.num-pn)/Math.abs(pn)>.5){
+      const r2=await timed(readOnce(m,S),45000);if(r2.err||r2.val!==r.val)throw new Error('Nestabilna vrednost ('+r.val+' / '+(r2.val||'?')+'), preskačem');
+    }
+    const now=Date.now(),was=m.errAlert,down=m.errT;
+    m.err=null;m.fails=0;m.n=(m.n||0)+1;m.okT=now;m.errT=null;m.errAlert=false;
+    if(was)await notify(S,m,'✅ <b>'+esc(m.name)+'</b> — ponovo radi\n⏱ Bio nedostupan oko '+ago(down)+'\n💰 '+esc(r.val)+'\n'+link(m),kb(m));
+    if(prev!=null&&prev!==r.val){const c=m.chg||(m.chg=[]);c.push({t:now,a:String(prev).slice(0,80),b:String(r.val).slice(0,80)});while(c.length>300)c.shift()}
+    m.last=r.val;m.hit=!!r.hit;
+    if(m.mode==='page'){
+      const had=!!m.seen;m.sig=r.sig;
+      m.seen=r.fl.concat(m.seen||[]).filter((x,i,a)=>a.indexOf(x)===i).slice(0,800);
+      if(r.items&&r.items.length&&had){
+        m.news=r.items.map(x=>({t:now,x})).concat(m.news||[]).slice(0,30);lg(m,S,r.items.length+' novih');
+        const ln=r.items.slice(0,10).map((x,i)=>{const u=linkFor(r.links,x),tx=esc(x.slice(0,140));return(i+1)+'. '+(u?'<a href="'+escA(u)+'">'+tx+'</a>':tx)});
+        await notify(S,m,'🆕 <b>'+esc(m.name)+'</b> — '+r.items.length+(r.items.length===1?' nova stavka':' nove stavke')+'\n\n'+ln.join('\n')+(r.items.length>10?'\n… i još '+(r.items.length-10):'')+'\n\n📄 Na stranici sada: '+r.L.length+' stavki · ukupno viđeno '+m.seen.length+'\n🕒 '+tmf(now,S.set.tz)+'\n'+link(m),kb(m));
+        m.alertT=now;
+      }else if(m.kind!=='newlines'){await arm(S,m,r,prev,now)}
+    }else{
+      if(r.num!=null){const h=m.hist||(m.hist=[]),l=h[h.length-1];
+        if(!l||l[1]!==r.num||now-l[0]>=30*60000)h.push([now,r.num]);
+        const lim=now-365*864e5;while(h.length>2500||(h.length&&h[0][0]<lim))h.shift()}
+      await arm(S,m,r,prev,now);
+    }
+  }catch(e){
+    if(e&&e.skipSub){skip=true;return}
+    m.fails=(m.fails||0)+1;m.n=(m.n||0)+1;m.nf=(m.nf||0)+1;m.err=e.message;if(!m.errT)m.errT=Date.now();
+    if(m.fails===3){m.errAlert=true;await notify(S,m,'⚠️ <b>'+esc(m.name)+'</b> — provera ne uspeva\n❗ '+esc(e.message)+'\n🔁 '+m.fails+' uzastopna neuspeha'+(m.okT?' · poslednja uspešna pre '+ago(m.okT):'')+'\n'+link(m),kb(m))}
+  }finally{if(!skip)m.t=Date.now()}
+}
+
+/* ---------- stanje (KV) ---------- */
+async function load(env){
+  if(!env.RADAR)throw new Error('KV nije povezan: dodaj vezivanje (binding) sa imenom RADAR');
+  SUB++;const t=await env.RADAR.get('st');let st={};try{st=t?JSON.parse(t):{}}catch(e){}
+  st.mons=st.mons||[];st.set=st.set||{};st.out=st.out||[];return st;
+}
+const save=(env,st)=>{const d=new Date().toISOString().slice(0,10),w=st.wd&&st.wd.d===d?st.wd:{d,n:0};w.n++;st.wd=w;SUB++;return env.RADAR.put('st',JSON.stringify(st))};
+const cs=m=>[m.url,m.mode,m.selector,m.attr,m.lk,m.lv,m.render,m.ign,m.igd,m.hdr].join('|');
+const ks=m=>[m.kind,m.val,m.val2].join('|');
+async function commit(env,st,done){
+  const f=await load(env),by=new Map(f.mons.map(x=>[x.id,x]));
+  for(const m of done){const x=by.get(m.id);if(x&&cs(x)===cs(m))for(const k of RT)if(m[k]!==undefined)x[k]=m[k];else delete x[k]}
+  f.out=st.out;f.dgDay=st.dgDay;f.tgErr=st.tgErr;f.run=Date.now();
+  const w=f.wd;if(w&&w.d===new Date().toISOString().slice(0,10)&&w.n>=800&&!w.warn){w.warn=true;(st.q=st.q||[]).push({text:'⚠️ <b>Web Radar</b>: iskorišćeno je preko 80% dnevne KV kvote upisa (1000 na besplatnom planu). Povećaj intervale praćenja (min. 5 min) ili pređi na Workers Paid, inače provere staju do ponoći (UTC).',silent:false})}
+  await save(env,f);return f;
+}
+async function runDue(env,ids,force){
+  const st=await load(env),now=Date.now();
+  let due=st.mons.filter(m=>m.cloud!==false&&(ids?ids.includes(m.id):m.on!==false&&(force||now-(m.t||0)>=m.iv*60000-5000)));
+  due.sort((a,b)=>(a.t||0)-(b.t||0));due=due.slice(0,25);
+  const ran=[],t0=Date.now();
+  for(let i=0;i<due.length;i+=5){
+    if(i>0&&(SUB>LIM-15||Date.now()-t0>35000))break; /* ostatak ide u sledećem minutu (najstariji prvi) */
+    const b=due.slice(i,i+5);ran.push(...b);await Promise.all(b.map(m=>check(m,st)));
+  }
+  const dg=await digest(st);
+  let f=st;
+  if(ran.length||dg)f=await commit(env,st,ran);
+  if(st.out.length||(st.q&&st.q.length)){
+    const tgE=st.tgErr;let ch=false;try{ch=await deliver(st)}catch(e){console.error('deliver',e)}
+    if(ch||st.tgErr!==tgE){try{const g=await load(env);g.out=st.out;g.tgErr=st.tgErr;await save(env,g);f=g}catch(e){console.error('save-out',e)}}
+  }
+  return f;
+}
+function statusHtml(S){
+  if(!S.mons.length)return'Nema praćenja.';
+  const on=S.mons.filter(m=>m.on!==false);
+  return'📊 <b>Web Radar</b> · '+tmf(Date.now(),S.set.tz)+'\n✅ '+on.filter(m=>m.hit).length+' ispunjeno · ⚠️ '+on.filter(m=>m.err).length+' grešaka · ⏸ '+(S.mons.length-on.length)+' pauza'+(muted(S)?'\n🔕 utišano do '+tmf(S.set.muteUntil,S.set.tz):'')+'\n\n'+S.mons.map((m,i)=>(i+1)+'. '+brief(m,S)).join('\n\n')}
+function recentHtml(S,hrs){
+  const lim=Date.now()-hrs*36e5,o=[];for(const m of S.mons)for(const c of m.chg||[])if(c.t>=lim)o.push([c.t,m,c]);o.sort((a,b)=>b[0]-a[0]);
+  if(!o.length)return'🕘 Nema promena u poslednjih '+hrs+' h.';
+  return'🕘 <b>Promene u poslednjih '+hrs+' h</b> ('+o.length+')\n\n'+o.slice(0,25).map(([t,m,c])=>'• '+tmf(t,S.set.tz)+' <b>'+esc(m.name)+'</b>\n   '+esc(c.a)+' → '+esc(c.b)+(m.mode!=='page'?'  '+delta(parseNum(c.a),parseNum(c.b)):'')).join('\n')+(o.length>25?'\n… i još '+(o.length-25):'')}
+function topHtml(S){
+  const mv=[];for(const m of S.mons){const s=stats(m,7);if(s&&s.n>1&&s.first)mv.push([m,pc(s.first,s.last),s])}
+  if(!mv.length)return'📈 Nema brojčanih praćenja sa istorijom.';mv.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+  return'📈 <b>Kretanje u 7 dana</b>\n\n'+mv.slice(0,10).map(([m,p,s])=>(p>0?'▲':p<0?'▼':'=')+' <b>'+esc(m.name)+'</b>  '+(p>0?'+':p<0?'−':'')+fmt(Math.abs(p))+'%\n   '+fmt(s.first)+' → '+fmt(s.last)+' · min '+fmt(s.min)+' · max '+fmt(s.max)).join('\n\n')}
+function errHtml(S){
+  const b=S.mons.filter(m=>m.err&&m.on!==false);if(!b.length)return'✅ Nema grešaka — sva praćenja rade.';
+  return'⚠️ <b>Praćenja sa greškom</b> ('+b.length+')\n\n'+b.map(m=>'<b>'+esc(m.name)+'</b>\n   ❗ '+esc(String(m.err).slice(0,120))+'\n   🔁 '+(m.fails||0)+' neuspeha'+(m.errT?' · od pre '+ago(m.errT):'')+(m.okT?' · poslednja uspešna pre '+ago(m.okT):'')).join('\n\n')}
+function digestHtml(S){return'🧾 <b>Dnevni izveštaj</b>\n\n'+statusHtml(S)+'\n\n'+recentHtml(S,24)+(S.mons.some(m=>m.err&&m.on!==false)?'\n\n'+errHtml(S):'')}
+async function digest(S){
+  const s=S.set;if(!s.dgOn||!s.tgT||!s.tgC)return false;
+  const l=local(s.tz);if(S.dgDay===l.day||l.min<hm(s.dgAt))return false;
+  S.dgDay=l.day;splitLong(digestHtml(S)).forEach(p=>(S.q=S.q||[]).push({text:p,silent:true}));return true;
+}
+async function sync(env,body){
+  const st=await load(env),old=new Map(st.mons.map(m=>[m.id,m])),mons=[];
+  const del=new Set(st.del||[]);
+  for(const c of body.mons||[]){
+    if(!c.id||!c.url||!okTarget(c.url)||del.has(c.id))continue;
+    const o=old.get(c.id),n={};CFG.forEach(k=>{if(c[k]!==undefined)n[k]=c[k]});n.cloud=true;
+    if(o){RT.forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});
+      if(o.src==='tg'){n.src='tg';n.ack=true}
+      if(o.cfgT&&o.cfgT>(c.cfgT||0))['kind','val','val2','iv','rep','name','cat','own','cfgT'].forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});
+      if(cs(o)!==cs(n))RT.forEach(k=>delete n[k]);else if(ks(o)!==ks(n)){n.armed=true;n.hit=false}}
+    else{['hist','chg','armed','hit'].forEach(k=>{if(c[k]!==undefined)n[k]=c[k]});if(n.mode!=='page'&&c.last!==undefined)n.last=c.last}
+    mons.push(n);
+  }
+  for(const o of st.mons)if(o.src==='tg'&&!o.ack&&!del.has(o.id)&&!mons.some(x=>x.id===o.id))mons.push(o);
+  const bs=Object.assign({},body.set||{});if((st.set.muT||0)>(bs.muT||0)){bs.muteUntil=st.set.muteUntil;bs.muT=st.set.muT}
+  st.mons=mons;st.set=bs;st.h=body.h||'';
+  await save(env,st);return mons.length;
+}
+
+/* ---------- dodavanje sajta preko Telegrama ---------- */
+const URLRE=/^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[:/?#]\S*)?$/i;
+function parseAdd(text){
+  const tok=String(text).replace(/^\/dodaj(@\w+)?\s*/i,'').trim().split(/\s+/);if(!tok[0]||!URLRE.test(tok[0]))return null;
+  let iv=15,ivSet=false;const cat=[];
+  for(const x of tok.slice(1)){if(!ivSet&&!cat.length&&/^\d{1,4}$/.test(x)){iv=Math.min(1440,Math.max(1,+x));ivSet=true}else cat.push(x)}
+  return{url:/^https?:\/\//i.test(tok[0])?tok[0]:'https://'+tok[0],iv,cat:cat.join(' ')}}
+function detect(html,url){
+  const t=html.trimStart(),ti=(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1],nm=ti?dec(ti).replace(/\s+/g,' ').trim().slice(0,50):host(url);
+  if(isFeed(t)){const ft=(t.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1];return{mode:'page',kind:'newlines',name:ft?dec(ft.replace(/<!\[CDATA\[|\]\]>/g,'')).trim().slice(0,50):host(url),cat:'Vesti',why:'📰 Prepoznat je RSS/Atom feed — javljam svaku novu objavu.'}}
+  if(/^[\[{]/.test(t)){try{JSON.parse(t);return{mode:'page',kind:'change',name:host(url)+' (API)',cat:'API',why:'🧩 Prepoznat je JSON — javljam svaku promenu vrednosti.'}}catch(e){}}
+  const pr=findPrice(html);if(pr)return{mode:'el',selector:'@price',kind:'change',name:nm,cat:'Cene',why:'💰 Prepoznata je cena proizvoda ('+esc(pr)+') — javljam svaku promenu cene.'};
+  const n=linkMap(html,url).size;
+  return n>=15?{mode:'page',kind:'newlines',name:nm,cat:'Stranice',why:'📄 Prepoznata je lista ('+n+' linkova) — javljam nove stavke.'}:{mode:'page',kind:'change',name:nm,cat:'Stranice',why:'📄 Obična stranica — javljam svaku promenu sadržaja.'}}
+const addKb=m=>({inline_keyboard:[
+  m.mode==='el'?[{text:'🔁 Svaka promena',callback_data:'kd:'+m.id+':change'},{text:'📉 Pad cene ≥ 5%',callback_data:'kd:'+m.id+':drop_pct'}]:[{text:'🔁 Svaka promena',callback_data:'kd:'+m.id+':change'},{text:'🆕 Samo nove stavke',callback_data:'kd:'+m.id+':newlines'}],
+  [{text:'⏱ 5 min',callback_data:'iv:'+m.id+':5'},{text:'⏱ 15 min',callback_data:'iv:'+m.id+':15'},{text:'⏱ 60 min',callback_data:'iv:'+m.id+':60'}],
+  [{text:'🔗 Otvori sajt',url:m.url},{text:'🗑 Ukloni',callback_data:'rm:'+m.id}]]});
+async function addSite(env,a){
+  let st=await load(env);const say=(t,k)=>tgLong(st,t,false,k);
+  if(!okTarget(a.url))return say('❌ Ta adresa nije dozvoljena.');
+  if(st.mons.length>=60)return say('❌ Dostignut je limit od 60 praćenja na Cloudflare-u.');
+  const dup=st.mons.find(x=>x.url===a.url);if(dup)return say('ℹ️ Već pratiš ovaj sajt kao <b>'+esc(dup.name)+'</b>.',kb(dup));
+  await tg(st,'🔎 Analiziram <b>'+esc(host(a.url))+'</b> …',true);
+  let html;try{html=await getText({url:a.url,mode:'page'},st)}catch(e){return say('❌ Ne mogu da otvorim sajt: '+esc(e.message)+'\n\nSajt možda blokira automatske provere. Pokušaj preko aplikacije sa uključenim „renderuj“.')}
+  const d=detect(html,a.url),id='tg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  st=await load(env);
+  st.mons.push({id,name:d.name,mode:d.mode,url:a.url,selector:d.selector||'',kind:d.kind,val:'',val2:'',iv:a.iv,rep:0,tg:true,on:true,cloud:true,created:Date.now(),cat:a.cat||d.cat,own:'',src:'tg'});
+  await save(env,st);st=await runDue(env,[id],true);
+  const x=st.mons.find(y=>y.id===id);if(!x)return;
+  return say('➕ <b>Dodato praćenje</b>\n'+d.why+'\n\n'+infoHtml(x,st)+'\n\n<i>Izmene: /kat '+(st.mons.indexOf(x)+1)+' Naziv · /ime · /interval · /ukloni</i>',addKb(x))}
+
+/* ---------- Telegram komande ---------- */
+const MENU={keyboard:[['📊 Status','🔄 Proveri sve'],['📋 Lista','🕘 Zadnje','📈 Top'],['⚠️ Greške','🧾 Izveštaj'],['⏸ Pauza','▶ Nastavi','❓ Pomoć']],resize_keyboard:true,is_persistent:true};
+const KEYMAP={'status':'status','proveri sve':'proveri','lista':'lista','zadnje':'zadnje','top':'top','greške':'greske','izveštaj':'izvestaj','pauza':'pauza','nastavi':'nastavi','pomoć':'pomoc'};
+const COMMANDS=[['dodaj','Dodaj sajt na praćenje: /dodaj link [min] [kategorija]'],['kat','Kategorija: /kat 2 Cene'],['pripada','Pripadnost: /pripada 2 Firma'],['ime','Preimenuj: /ime 2 Novi naziv'],['ukloni','Ukloni praćenje: /ukloni 2'],['grupe','Kategorije i pripadnost'],['status','Trenutne vrednosti svih praćenja'],['lista','Numerisana lista praćenja'],['info','Svi detalji jednog praćenja: /info 2'],['istorija','Poslednje promene: /istorija 2'],['grafik','Grafikon kretanja: /grafik 2 14'],['proveri','Proveri odmah: /proveri ili /proveri 2'],['zadnje','Promene u poslednjih 24 h: /zadnje 48'],['top','Najveći pad i rast u 7 dana'],['greske','Praćenja sa greškom'],['izvestaj','Izveštaj odmah'],['pauza','Pauziraj sve ili jedno: /pauza 2'],['nastavi','Nastavi sve ili jedno: /nastavi 2'],['utisaj','Utišaj obaveštenja: /utisaj 3 (sati)'],['glasno','Uključi obaveštenja'],['interval','Promeni interval: /interval 2 15'],['prag','Promeni prag: /prag 2 117.5'],['meni','Prikaži tastaturu'],['pomoc','Spisak komandi']];
+const helpHtml=()=>'<b>➕ Pošalji mi bilo koji link</b> (ili <code>/dodaj link 30 Cene</code>) i odmah počinjem da ga pratim.\n\n<b>Komande</b>\n🗂 /grupe · /kat 2 Cene · /pripada 2 Firma · /ime 2 Naziv · /ukloni 2\n📊 /status — sve vrednosti\n📋 /lista — numerisana lista\nℹ️ /info 2 — svi detalji\n📈 /grafik 2 14 — grafikon (dana)\n🔁 /istorija 2 — poslednje promene\n🔄 /proveri [2] — provera odmah\n🕘 /zadnje [sati] — promene\n🏆 /top — najveći pad i rast\n⚠️ /greske — greške\n🧾 /izvestaj — izveštaj\n⏸ /pauza [2] · ▶ /nastavi [2]\n🔕 /utisaj 3 · 🔔 /glasno\n⏱ /interval 2 15 · 🎯 /prag 2 117.5\n\nBroj praćenja je iz /lista (ili deo imena).';
+function pick(st,a){if(a==null||a==='')return st.mons.length===1?st.mons[0]:null;a=String(a);const ex=st.mons.find(m=>String(m.id)===a);if(ex)return ex;if(/^\d+$/.test(a))return st.mons[+a-1]||null;const f=fold(a);return st.mons.find(m=>fold(m.name).includes(f))||null}
+async function handle(env,cmd,arg){
+  let st=await load(env);const T=String(arg||'').trim().split(/\s+/).filter(Boolean),m=pick(st,T[0]),say=(t,k,s)=>tgLong(st,t,!!s,k);
+  const need=()=>say('❓ Koje praćenje? Pošalji broj iz /lista, npr. <code>/'+cmd+' 2</code>'),nf=()=>say('❓ Ne nalazim to praćenje. Pogledaj /lista.');
+  const one=T.length&&!m;
+  switch(cmd){
+    case'start':return say('👋 <b>Web Radar je povezan.</b>\n\n'+helpHtml()+'\n\n'+statusHtml(st),MENU);
+    case'dodaj':{const a=parseAdd('/dodaj '+arg);return a?addSite(env,a):say('Upotreba: <code>/dodaj https://sajt.rs 30 Cene</code>\n(30 = provera na svakih 30 min, „Cene“ = kategorija; oboje je opciono). Možeš da pošalješ i samo link.')}
+    case'ukloni':{if(!m)return T.length?nf():need();st.mons.splice(st.mons.indexOf(m),1);st.del=(st.del||[]).concat(m.id).slice(-80);await save(env,st);return say('🗑 Uklonjeno: <b>'+esc(m.name)+'</b>. U aplikaciji nestaje pri sledećem osvežavanju.')}
+    case'kat':case'pripada':case'ime':{const v=T.slice(1).join(' ').trim();if(!m||!v)return say('Upotreba: <code>/'+cmd+' 2 '+(cmd==='ime'?'Novi naziv':cmd==='kat'?'Cene':'Firma')+'</code>');
+      m[cmd==='kat'?'cat':cmd==='pripada'?'own':'name']=v.slice(0,60);m.cfgT=Date.now();await save(env,st);return say('✅ <b>'+esc(m.name)+'</b>'+(m.cat?' · 📁 '+esc(m.cat):'')+(m.own?' · 👤 '+esc(m.own):''))}
+    case'grupe':{const g=new Map();for(const x of st.mons){const k=(x.cat||'Bez kategorije')+(x.own?' · '+x.own:'');(g.get(k)||g.set(k,[]).get(k)).push(x)}
+      return say('🗂 <b>Grupe</b>\n\n'+([...g].map(([k,a])=>'📁 <b>'+esc(k)+'</b> — '+a.length+' ('+a.filter(x=>x.hit&&x.on!==false).length+' ✅ · '+a.filter(x=>x.err&&x.on!==false).length+' ⚠️)').join('\n')||'Nema praćenja.'))}
+    case'meni':return say('⌨️ Tastatura je uključena.',MENU);
+    case'pomoc':return say(helpHtml(),MENU);
+    case'status':return say(statusHtml(st));
+    case'lista':{const g=new Map();st.mons.forEach((x,i)=>{const k=x.cat||'Bez kategorije';(g.get(k)||g.set(k,[]).get(k)).push([x,i])});
+      return say('📋 <b>Praćenja</b> ('+st.mons.length+')\n\n'+([...g].map(([k,a])=>'📁 <b>'+esc(k)+'</b>\n'+a.map(([x,i])=>(i+1)+'. '+(x.on===false?'⏸':x.err?'⚠️':x.hit?'✅':'▫️')+' '+esc(x.name)+' — '+esc(String(x.last==null?'—':x.last).slice(0,30))+(x.own?' · 👤'+esc(x.own):'')).join('\n')).join('\n\n')||'Nema praćenja.')+'\n\nDetalji: <code>/info 1</code> · dodaj sajt: samo pošalji link')}
+    case'info':if(!m)return T.length?nf():need();return say(infoHtml(m,st),kb(m));
+    case'istorija':{if(!m)return T.length?nf():need();const ch=(m.chg||[]).slice(-12).reverse();
+      return say('🔁 <b>'+esc(m.name)+'</b> — poslednje promene\n\n'+(ch.length?ch.map(c=>'• '+tmf(c.t,st.set.tz)+'  '+esc(c.a)+' → '+esc(c.b)+(m.mode!=='page'?'  '+delta(parseNum(c.a),parseNum(c.b)):'')).join('\n'):'Još nema promena.'),kb(m))}
+    case'grafik':{if(!m)return T.length?nf():need();const d=Math.min(90,Math.max(1,+T[1]||7)),s=stats(m,d);
+      return say(!s||s.n<2?'📈 Nema dovoljno merenja za '+d+' d.':'📈 <b>'+esc(m.name)+'</b> — '+d+' d\n\n<code>'+spark(m,d,32)+'</code>\nmin <b>'+fmt(s.min)+'</b> · max <b>'+fmt(s.max)+'</b> · ⌀ '+fmt(s.avg)+'\n'+fmt(s.first)+' → <b>'+fmt(s.last)+'</b>  '+delta(s.first,s.last)+'\nMerenja: '+s.n,kb(m))}
+    case'proveri':{if(one)return nf();st=await runDue(env,m?[m.id]:null,true);
+      if(m){const x=st.mons.find(y=>y.id===m.id);return say('🔄 <b>Provereno</b>\n\n'+infoHtml(x,st),kb(x))}return say('🔄 <b>Provereno sve</b>\n\n'+statusHtml(st))}
+    case'zadnje':return say(recentHtml(st,Math.min(720,Math.max(1,+T[0]||24))));
+    case'top':return say(topHtml(st));
+    case'greske':return say(errHtml(st));
+    case'izvestaj':return say(digestHtml(st));
+    case'pauza':case'nastavi':{if(one)return nf();const on=cmd==='nastavi';(m?[m]:st.mons).forEach(x=>x.on=on);await save(env,st);
+      return say((on?'▶ Nastavljeno: ':'⏸ Pauzirano: ')+(m?'<b>'+esc(m.name)+'</b>':'sva praćenja ('+st.mons.length+')'))}
+    case'utisaj':{const h=parseFloat(String(T[0]||'1').replace(',','.'));if(!(h>0&&h<=720))return say('Upiši broj sati, npr. <code>/utisaj 3</code>');
+      st.set.muteUntil=Date.now()+h*36e5;st.set.muT=Date.now();await save(env,st);return say('🔕 Obaveštenja utišana do <b>'+tmf(st.set.muteUntil,st.set.tz)+'</b> ('+fmt(h)+' h). Povratak: /glasno')}
+    case'glasno':st.set.muteUntil=0;st.set.muT=Date.now();await save(env,st);return say('🔔 Obaveštenja su ponovo uključena.');
+    case'interval':{const v=Math.round(+String(T[1]||'').replace(',','.'));if(!m||!(v>=1&&v<=1440))return say('Upotreba: <code>/interval 2 15</code> (minuta, 1–1440)');
+      m.iv=v;m.cfgT=Date.now();await save(env,st);return say('⏱ <b>'+esc(m.name)+'</b>: provera na svakih '+v+' min.')}
+    case'prag':{if(!m||T[1]==null||parseNum(T[1])==null)return say('Upotreba: <code>/prag 2 117.5</code> (za opseg: <code>/prag 2 100 120</code>)');
+      m.val=String(T[1]);if(T[2]!=null&&parseNum(T[2])!=null)m.val2=String(T[2]);m.armed=true;m.hit=false;m.cfgT=Date.now();await save(env,st);
+      return say('🎯 <b>'+esc(m.name)+'</b>: novi uslov — '+esc(condText(m))+'\nPrimenjuje se na sledećoj proveri (<code>/proveri '+(st.mons.indexOf(m)+1)+'</code>).')}
+    default:return say('Nepoznata komanda. '+helpHtml(),MENU);
+  }
+}
+async function handleCb(env,cb){
+  const st=await load(env),i=String(cb.data||'').indexOf(':'),a=String(cb.data||'').slice(0,i),arg=String(cb.data||'').slice(i+1);
+  await tgRaw(st,'answerCallbackQuery',{callback_query_id:cb.id});
+  if(a==='mt')return handle(env,'utisaj',arg);
+  if(a==='pz'){const m=pick(st,arg);return m?handle(env,m.on===false?'nastavi':'pauza',String(m.id)):undefined}
+  const setK=(id,fn)=>async()=>{const x=pick(st,id);if(!x)return;fn(x);x.cfgT=Date.now();x.armed=true;x.hit=false;await save(env,st);return tgLong(st,'✅ <b>'+esc(x.name)+'</b>: '+esc(condText(x))+' · provera na '+x.iv+' min.',false,addKb(x))};
+  if(a==='kd'){const[id,k]=[arg.slice(0,arg.indexOf(':')),arg.slice(arg.indexOf(':')+1)];return setK(id,x=>{x.kind=k;x.val=k==='drop_pct'?'5':''})()}
+  if(a==='iv'){const[id,v]=[arg.slice(0,arg.indexOf(':')),arg.slice(arg.indexOf(':')+1)];return setK(id,x=>{x.iv=+v})()}
+  if(a==='rm')return handle(env,'ukloni',arg);
+  const cmd={inf:'info',chk:'proveri',his:'istorija'}[a];return cmd?handle(env,cmd,arg):undefined;
+}
+async function tgHook(req,env,ctx){
+  const OK=new Response('ok');
+  if(req.headers.get('x-telegram-bot-api-secret-token')!==KEY)return new Response('forbidden',{status:403});
+  const u=await req.json().catch(()=>null);if(!u)return OK;
+  const st=await load(env),own=c=>String(c)===String(st.set.tgC);if(!st.set.cmd)return OK;
+  if(u.callback_query){const cb=u.callback_query;if(cb.message&&own(cb.message.chat.id))ctx.waitUntil(handleCb(env,cb).catch(()=>{}));return OK}
+  const msg=u.message;if(!msg||!(msg.text||msg.caption)||!own(msg.chat.id))return OK;
+  const t=(msg.text||msg.caption||'').trim();let cmd,arg='';
+  if(t[0]==='/'){const mm=t.match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?\s*([\s\S]*)$/);if(mm){cmd=mm[1].toLowerCase();arg=mm[2]}}
+  else cmd=KEYMAP[t.replace(/[^a-zA-ZčćžšđČĆŽŠĐ ]/g,'').trim().toLowerCase()];
+  if(!cmd&&t[0]!=='/'){const ad=parseAdd(t);if(ad){ctx.waitUntil(addSite(env,ad).catch(e=>tg(st,'⚠️ Greška: '+esc(e.message))));return OK}}
+  if(cmd)ctx.waitUntil(handle(env,cmd,arg).catch(e=>tg(st,'⚠️ Greška: '+esc(e.message))));
+  return OK;
+}
+
+/* ---------- proxy (kao ranije) ---------- */
+async function proxy(u){
+  let t;try{t=new URL(u.searchParams.get('u'))}catch(e){return new Response('bad url',{status:400,headers:CORS})}
+  if(!okTarget(t.href))return new Response('blocked',{status:400,headers:CORS});
+  if(u.searchParams.get('r')==='1'){
+    if(!canRender())return new Response('render nije podešen',{status:501,headers:CORS});
+    const rr=await fetch('https://api.cloudflare.com/client/v4/accounts/'+ACC+'/browser-rendering/content',{method:'POST',headers:{authorization:'Bearer '+TOK,'content-type':'application/json'},body:JSON.stringify({url:t.href,gotoOptions:{waitUntil:'networkidle0',timeout:30000}})});
+    const tx=await rr.text();let o;try{o=JSON.parse(tx)}catch(e){}
+    return new Response(o&&typeof o.result==='string'?o.result:tx,{status:rr.ok?200:rr.status,headers:{...CORS,'content-type':'text/html'}});
+  }
+  const r=await fetch(t,{redirect:'follow',headers:{'user-agent':UA,accept:'text/html,application/xhtml+xml,*/*','accept-language':'sr,en;q=0.8'}});
+  return new Response(r.body,{status:r.status,headers:{...CORS,'content-type':r.headers.get('content-type')||'text/html'}});
+}
+
+export default{
+  async fetch(req,env,ctx){
+    const u=new URL(req.url),p=u.pathname;
+    if(req.method==='OPTIONS')return new Response(null,{headers:CORS});
+    cfg(env);if(!KEY||KEY.startsWith('__'))return json({ok:false,err:'KEY nije podešen u Workeru'},500);
+    if(p==='/tg')return tgHook(req,env,ctx);
+    if((u.searchParams.get('k')||req.headers.get('x-key'))!==KEY)return new Response('forbidden',{status:403,headers:CORS});
+    try{
+      if(p==='/health'){let run=0,st=null;if(env.RADAR){st=await load(env);run=st.run||0}return json({ok:true,kv:!!env.RADAR,render:canRender(),run,wd:(st&&st.wd)||null,now:Date.now()})}
+      if(p==='/sync'){const b=await req.json();return json({ok:true,n:await sync(env,b)})}
+      if(p==='/state'){
+        const st=await load(env),since=+u.searchParams.get('since')||0;
+        return json({ok:true,now:Date.now(),run:st.run||0,h:st.h||'',tgErr:st.tgErr||'',ids:st.mons.map(m=>m.id),
+          mu:{u:st.set.muteUntil||0,t:st.set.muT||0},del:st.del||[],
+          imp:st.mons.filter(m=>m.src==='tg'&&!m.ack).map(m=>{const o={};CFG.forEach(k=>{if(m[k]!==undefined)o[k]=m[k]});RT.forEach(k=>{if(k!=='seen'&&k!=='sig'&&m[k]!==undefined)o[k]=m[k]});return o}),
+          mons:st.mons.filter(m=>!since||(m.t||0)>since||(m.cfgT||0)>since).map(m=>{const o={id:m.id,on:m.on};if(m.cfgT){o.cfgT=m.cfgT;o.cfg={kind:m.kind,val:m.val,val2:m.val2,iv:m.iv,rep:m.rep,name:m.name,cat:m.cat,own:m.own}}RT.forEach(k=>{if(k!=='seen'&&k!=='sig'&&m[k]!==undefined)o[k]=m[k]});return o})});
+      }
+      if(p==='/rm'){const b=await req.json(),st=await load(env);st.mons=st.mons.filter(m=>m.id!==b.id);st.del=(st.del||[]).concat(b.id).slice(-80);await save(env,st);return json({ok:true})}
+      if(p==='/run'){const b=await req.json().catch(()=>({}));await runDue(env,b.ids||null,true);return json({ok:true})}
+      if(p==='/test'){
+        const b=await req.json(),m=Object.assign({},b.mon||{});
+        if(!m.url||!okTarget(m.url))return json({ok:false,err:'Neispravan link'},400);
+        const st=await load(env),r=await readOnce(m,st);
+        return json({ok:true,val:r.val,num:r.num??null,sample:r.L?r.L.slice(0,3):undefined});
+      }
+      if(p==='/setup'){
+        const st=await load(env);if(!st.set.tgT)throw new Error('Token nije sinhronizovan');
+        const a=await tgRaw(st,'setWebhook',{url:u.origin+'/tg',secret_token:KEY,allowed_updates:['message','callback_query']});
+        if(!a.ok)throw new Error(a.description||'setWebhook nije uspeo');
+        await tgRaw(st,'setMyCommands',{commands:COMMANDS.map(([command,description])=>({command,description}))});
+        if(st.set.cmd)await tg(st,'✅ <b>Web Radar</b> je povezan sa Cloudflare-om. Provere rade 24/7.\n\n'+helpHtml(),true,MENU);
+        return json({ok:true,webhook:true});
+      }
+      return await proxy(u);
+    }catch(e){console.error(p,e&&e.message||e);return json({ok:false,err:String(e.message||e)},500)}
+  },
+  async scheduled(ev,env,ctx){cfg(env);ctx.waitUntil(runDue(env,null,false).catch(e=>console.error('cron',e&&e.message||e)))}
+};
+</script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const mem={};
+const store={get(k){try{const v=localStorage.getItem(k);return v==null?(mem[k]??null):v}catch(e){return mem[k]??null}},
+ set(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(e){}}};
+const DEF={tgT:'',tgC:'',px:'',cmd:true,dgOn:false,dgAt:'08:00',qOn:false,qFrom:'23:00',qTo:'07:00',sndOn:true,wake:false,defIv:5};
+let S=load();
+function load(){let o=null;try{o=JSON.parse(store.get('radar')||'null')}catch(e){}
+  if(!o||!Array.isArray(o.mons))o={mons:[]};o.set=Object.assign({},DEF,o.set||{});if(o.set.tgC&&!cleanChat(o.set.tgC))o.set.tgC='';return o}
+function cleanChat(v){v=String(v||'').trim();if(/^-?\d{2,}$/.test(v))return v;if(/^@\w{4,}$/.test(v))return v;return null}
+function save(){store.set('radar',JSON.stringify(S))}
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+
+/* ---------- parsing ---------- */
+function parseNum(s){
+  const m=String(s).replace(/ /g,' ').match(/-?\d[\d.,\s]*/);if(!m)return null;
+  let t=m[0].replace(/\s+/g,'').replace(/[.,]+$/,'');
+  const c=t.lastIndexOf(','),d=t.lastIndexOf('.');
+  if(c>-1&&d>-1){t=c>d?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'')}
+  else if(c>-1){t=(t.match(/,/g).length>1)?t.replace(/,/g,''):t.replace(',','.')}
+  else if(d>-1){if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'')}
+  const n=parseFloat(t);return isFinite(n)?n:null;
+}
+const CYR={а:'a',б:'b',в:'v',г:'g',д:'d',ђ:'dj',е:'e',ж:'z',з:'z',и:'i',ј:'j',к:'k',л:'l',љ:'lj',м:'m',н:'n',њ:'nj',о:'o',п:'p',р:'r',с:'s',т:'t',ћ:'c',у:'u',ф:'f',х:'h',ц:'c',ч:'c',џ:'dz',ш:'s'};
+const fold=s=>String(s).toLowerCase().replace(/đ/g,'dj').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[а-џ]/g,c=>CYR[c]||c);
+const txt=e=>(e.textContent||'').replace(/\s+/g,' ').trim();
+const fmt=n=>(Math.round(n*10000)/10000).toString().replace('.',',');
+const kws=v=>String(v||'').split(',').map(x=>fold(x).trim()).filter(Boolean);
+const anyKw=(t,k)=>{const f=fold(t);return k.some(x=>f.includes(x))};
+
+/* ---------- fetching ---------- */
+async function tfetch(u,ms,json,hd){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms);
+  try{const r=await fetch(u,Object.assign({signal:ac.signal,cache:'no-store'},hd?{headers:hd}:{}));if(!r.ok)throw new Error('HTTP '+r.status);
+    return json?(await r.json()).contents:await r.text()}
+  catch(e){throw new Error(e.name==='AbortError'?'istek vremena':e.message==='Failed to fetch'?'blokirano/nedostupno':e.message)}
+  finally{clearTimeout(t)}
+}
+let lastGood=null,selfDead=false;
+const SELF=/^https?:$/.test(location.protocol)&&location.origin!=='null'?location.origin:null;
+function sources(url,render){
+  const e=encodeURIComponent(url),l=[];
+  if(render){
+    const r=[];
+    if(SELF&&!selfDead)r.push(['render (ovaj server)',SELF+'/p?k='+pxKey()+'&r=1&u='+e,0,S.set.jinaKey?{'X-Jina-Key':S.set.jinaKey}:null]);
+    if(S.set.px&&S.set.px.includes('{url}')&&S.set.cfAcc&&S.set.cfTok)r.push(['render (vlastiti Cloudflare)',S.set.px.replace('{url}',e)+'&r=1']);
+    const jh={'X-Respond-With':'html','X-Return-Format':'html','X-No-Cache':'true','X-Timeout':'30'};
+    if(S.set.jinaKey){r.push(['render (Jina, ključ)','https://r.jina.ai/'+url,0,Object.assign({Authorization:'Bearer '+S.set.jinaKey,'X-Engine':'browser'},jh)])}
+    else r.push(['render (Jina)','https://r.jina.ai/'+url,0,jh]);
+    return r;
+  }
+  if(S.set.px&&S.set.px.includes('{url}'))l.push(['vlastiti proxy',S.set.px.replace('{url}',e)]);
+  if(SELF&&!selfDead)l.push(['ovaj server',SELF+'/p?k='+pxKey()+'&u='+e]);
+  l.push(['direktno',url],
+    ['corsproxy.io','https://corsproxy.io/?url='+e],
+    ['allorigins','https://api.allorigins.win/raw?url='+e],
+    ['allorigins2','https://api.allorigins.win/get?url='+e,1],
+    ['codetabs','https://api.codetabs.com/v1/proxy?quest='+e],
+    ['corsproxy.org','https://corsproxy.org/?url='+e],
+    ['yacdn','https://yacdn.org/proxy/'+url],
+    ['jina','https://r.jina.ai/'+url,0,Object.assign({'X-Return-Format':'html','X-No-Cache':'true'},S.set.jinaKey?{Authorization:'Bearer '+S.set.jinaKey}:{})]);
+  return l;
+}
+const okHtml=h=>typeof h==='string'&&h.length>200&&/<[a-z!]/i.test(h);
+function tryJson(t){try{return JSON.parse(t)}catch(e){return undefined}}
+const okFor=k=>k==='json'?(h=>typeof h==='string'&&tryJson(h.trim())!==undefined):k==='text'?(h=>typeof h==='string'&&h.length>0):okHtml;
+async function getQuick(url,kind){
+  const l=sources(url),own=l.filter(x=>x[0]==='vlastiti proxy'),dir=l.filter(x=>x[0]==='direktno'),lg=l.filter(x=>x[0]===lastGood),rest=l.filter(x=>x[0]==='corsproxy.io'||x[0]==='allorigins');
+  const order=[...own,...dir,...lg,...rest].filter((x,i,a)=>a.indexOf(x)===i).slice(0,3),ok=okFor(kind);
+  for(const [n,u,j,hd] of order){try{const h=await tfetch(u,7000,j,hd);if(ok(h))return h}catch(e){}}
+  throw new Error('nedostupno');
+}
+async function getHtml(url,race,render,kind){
+  const list=sources(url,render),errs=[];if(kind==='json')for(let i=list.length;i--;)if(list[i][0]==='render (JavaScript)')list.splice(i,1);
+  const one=async([n,u,j,hd],ms)=>{const h=await tfetch(u,ms+(render?25000:0),j,hd).catch(e=>{if(n.startsWith('ovaj server')&&/HTTP (404|405)/.test(e.message))selfDead=true;errs.push(n+': '+e.message);throw e});
+    if(!okFor(kind)(h)){errs.push(n+': '+(kind==='json'?'nije JSON':'prazan odgovor'));throw new Error('prazan')}lastGood=n;return h};
+  if(race&&!render){ // pri izboru sajta: sve odjednom, prvi koji uspe
+    try{return await Promise.any(list.map(x=>one(x,25000)))}catch(e){throw new Error('Nijedan izvor ne radi — '+errs.join('; '))}
+  }
+  list.sort((a,b)=>(b[0]===lastGood)-(a[0]===lastGood)||(b[0]==='vlastiti proxy')-(a[0]==='vlastiti proxy'));
+  for(const x of list){try{return await one(x,20000)}catch(e){}}
+  throw new Error((render?'Renderovanje ne uspeva (HTTP 401 = servis traži ključ; upiši besplatan Jina ključ ili Cloudflare render u ⚙, ili isključi „renderuj“). ':'Sajt nije dostupan — ')+errs.join('; '));
+}
+const parseDoc=h=>new DOMParser().parseFromString(h,'text/html');
+function cleanDoc(d){
+  d.querySelectorAll('script,noscript,iframe,object,embed,meta[http-equiv],base').forEach(n=>n.remove());
+  d.querySelectorAll('*').forEach(n=>{for(const a of [...n.attributes])if(/^on/i.test(a.name))n.removeAttribute(a.name)});
+}
+const DATEX=/\b\d{1,2}[./-]\d{1,2}[./-]\d{2,4}\.?|\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{1,2}\.\s?(januar|februar|mart|april|maj|jun|jul|avgust|septembar|oktobar|novembar|decembar)[a-z]*\.?(\s?\d{4}\.?)?/gi;
+const VOL=/(posete|pregled[a-z]*:|views?:|danas je|online|\d{1,2}:\d{2}:\d{2}|©|copyright)/i;
+function pageLines(doc,m){
+  const b=doc.body;if(!b)return[];
+  const c=b.cloneNode(true);
+  c.querySelectorAll('script,style,noscript,nav,footer,svg,select,option,button,form').forEach(n=>n.remove());
+  c.querySelectorAll('br').forEach(n=>n.replaceWith('\n'));
+  c.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,h5,h6,article,section,ul,ol,table,dd,dt,header,aside,a').forEach(n=>{n.prepend('\n');n.append('\n')});
+  c.querySelectorAll('td,th').forEach(n=>n.append(' '));
+  const seen=new Set(),out=[];
+  for(let l of c.textContent.split('\n')){
+    l=l.replace(/\s+/g,' ').trim();if(m&&m.igd)l=l.replace(DATEX,' ').replace(/\s+/g,' ').trim();
+    if((m&&m.ign&&anyKw(l,kws(m.ign)))||l.length<10||l.length>220||VOL.test(l)||!/[A-Za-zА-Яа-яČĆŽŠĐčćžšđ]/.test(l))continue;
+    const f=fold(l);if(seen.has(f))continue;seen.add(f);out.push(l);
+  }
+  return out;
+}
+
+/* ---------- JSON ---------- */
+const IDK=/^[A-Za-z_$][\w$]*$/;
+function flat(o,p,out,ctx){
+  if(out.length>=400||o==null)return;
+  if(Array.isArray(o)){o.slice(0,80).forEach((v,i)=>flat(v,p+'['+i+']',out))}
+  else if(typeof o==='object'){
+    let c=null;for(const k in o){const v=o[k];if(!c&&typeof v==='string'&&v.length<=30&&v&&!/^[\d.,\s-]+$/.test(v))c=[k,v]}
+    for(const k in o)flat(o[k],p?p+(IDK.test(k)?'.'+k:'["'+k.replace(/["\\]/g,'\\$&')+'"]'):(IDK.test(k)?k:'["'+k+'"]'),out,c);
+  }else out.push({p,v:String(o),c:ctx||null});
+}
+function getPath(o,p){
+  const re=/\[(\d+)\]|\["((?:[^"\\]|\\.)*)"\]|\.?([A-Za-z_$][\w$]*)/g;let m,cur=o,parent=null;
+  while((m=re.exec(p))){parent=cur;const k=m[1]!==undefined?+m[1]:m[2]!==undefined?JSON.parse('"'+m[2]+'"'):m[3];
+    if(cur==null||typeof cur!=='object'||!(k in cur))return{ok:false};cur=cur[k]}
+  return{ok:true,v:cur,parent};
+}
+function extractJson(text,m){
+  const o=tryJson(text.trim());if(o===undefined)throw new Error('Odgovor nije JSON');
+  const r=getPath(o,m.selector);if(!r.ok||r.v==null||typeof r.v==='object')throw new Error('Podatak nije pronađen (izvor je promenio strukturu — izaberi ga ponovo preko „Izmeni“)');
+  if(m.lk&&r.parent&&r.parent[m.lk]!==m.lv)throw new Error('Red u podacima se promenio (očekivano '+m.lk+'=„'+m.lv+'“)');
+  return String(r.v);
+}
+async function sniff(raw,base,say){
+  const cands=new Map(),B=new URL(base);
+  const add=u=>{try{if(/[{$<>]/.test(u))return;const a=new URL(u,base);if(!/^https?:$/.test(a.protocol))return;
+    if(/\.(js|css|png|jpe?g|gif|svg|woff2?|ttf|ico|map|webp|mp4|pdf|html?)(\?|$)/i.test(a.pathname))return;
+    const k=a.pathname+a.search;if(!/(api|json|rest|ajax|kurs|rate|exchange|valut|currenc|devize|data|price|cena|lista|get|feed|service)/i.test(k))return;
+    let sc=0;if(/api|json|rest|ajax|feed/i.test(k))sc+=2;if(/kurs|rate|price|cena|exchange|currenc/i.test(k))sc+=1;if(a.origin===B.origin)sc+=1;
+    cands.set(a.href,Math.max(sc,cands.get(a.href)||0))}catch(e){}};
+  const scan=t=>{for(const m of t.matchAll(/["'`]((?:https?:)?\/\/[^"'`\s<>\\]{6,220}|\/[A-Za-z0-9_\-./?=&%:,]{3,180})["'`]/g))add(m[1])};
+  const d=parseDoc(raw);
+  d.querySelectorAll('script:not([src])').forEach(x=>scan(x.textContent));
+  d.querySelectorAll('[data-url],[data-api],[data-src],[data-endpoint],[data-href],[hx-get]').forEach(x=>['data-url','data-api','data-src','data-endpoint','data-href','hx-get'].forEach(a=>x.getAttribute(a)&&add(x.getAttribute(a))));
+  const srcs=[...d.querySelectorAll('script[src]')].map(x=>{try{return new URL(x.getAttribute('src'),base)}catch(e){return null}}).filter(u=>u&&/^https?:$/.test(u.protocol)&&u.origin===B.origin).slice(0,8);
+  for(let i=0;i<srcs.length;i++){say('Pregledam skripte sajta ('+(i+1)+'/'+srcs.length+')…');try{scan(await getQuick(srcs[i].href,'text'))}catch(e){}}
+  const list=[...cands.entries()].sort((a,b)=>b[1]-a[1]).slice(0,14).map(x=>x[0]),found=[];
+  for(let i=0;i<list.length;i+=4){
+    say('Proveravam moguće izvore podataka ('+Math.min(i+4,list.length)+'/'+list.length+')…');
+    await Promise.all(list.slice(i,i+4).map(async u=>{try{const t=await getQuick(u,'json'),o=JSON.parse(t.trim()),out=[];flat(o,'',out);
+      if(out.some(x=>parseNum(x.v)!=null))found.push({url:u,n:out.length,sample:out.filter(x=>parseNum(x.v)!=null).slice(0,3).map(x=>x.p+'='+x.v).join(', ')})}catch(e){}}));
+  }
+  return found;
+}
+
+/* ---------- picker (iframe) ---------- */
+function pickerCode(){
+  function sel(e){
+    const p=[];
+    while(e&&e.nodeType===1&&e!==document.body&&e!==document.documentElement){
+      if(e.id&&/^[A-Za-z][\w-]*$/.test(e.id)&&document.querySelectorAll('#'+e.id).length===1&&!/\d{3,}/.test(e.id)){p.unshift('#'+e.id);return p.join('>')}
+      const i=[...e.parentNode.children].indexOf(e)+1;
+      p.unshift(e.tagName.toLowerCase()+':nth-child('+i+')');e=e.parentNode;
+    }
+    return 'body>'+p.join('>');
+  }
+  let cur=null,timer=null,fired=false,sx=0,sy=0,hot=null;
+  const st=document.createElement('style');
+  st.textContent='*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.__h{outline:2px dashed #4f9dff!important}.__s{outline:3px solid #2fc56f!important;background:rgba(47,197,111,.25)!important}';
+  document.addEventListener('DOMContentLoaded',()=>document.head.appendChild(st));
+  function pick(t){
+    if(cur)cur.classList.remove('__s');
+    t.classList.remove('__h');const sl=sel(t);t.classList.add('__s');cur=t;
+    const tr=t.closest('tr');let label='';
+    if(tr){const c=tr.children[0];if(c&&!c.contains(t))label=(c.textContent||'').replace(/\s+/g,' ').trim().slice(0,60)}
+    let text=(t.textContent||'').replace(/\s+/g,' ').trim().slice(0,300),attr='';
+    if(!/\d/.test(text)){
+      const all=[t].concat([].slice.call(t.querySelectorAll('*'),0,40));
+      outer:for(const x of all)for(const a of x.attributes){
+        if(/^(data-|value$|content$|aria-label$|title$)/i.test(a.name)&&/\d/.test(a.value)&&a.value.length<40&&!/^(data-(toggle|target|id)|class)$/i.test(a.name)){
+          attr=a.name;text=a.value;const s2=sel(x);x.classList.add('__s');parent.postMessage({radarPick:true,selector:s2,text,label:'',attr},'*');return}
+      }
+    }
+    parent.postMessage({radarPick:true,selector:sl,text,label,attr},'*');
+  }
+  function cancel(){clearTimeout(timer);if(hot){hot.classList.remove('__h');hot=null}}
+  document.addEventListener('pointerdown',e=>{
+    if(e.button>0)return;fired=false;sx=e.clientX;sy=e.clientY;cancel();
+    const t=e.target;hot=t;t.classList.add('__h');
+    timer=setTimeout(()=>{fired=true;pick(t);try{navigator.vibrate&&navigator.vibrate(40)}catch(x){}},500);
+  },true);
+  document.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12)cancel()},true);
+  ['pointerup','pointercancel'].forEach(n=>document.addEventListener(n,cancel,true));
+  document.addEventListener('contextmenu',e=>e.preventDefault(),true);
+  document.addEventListener('click',e=>{
+    e.preventDefault();e.stopPropagation();
+    if(fired){fired=false;return}
+    const a=e.target.closest&&e.target.closest('a[href]');
+    if(!a)return;const h=a.getAttribute('href')||'';
+    if(/^(#|javascript:|mailto:|tel:)/i.test(h))return;
+    parent.postMessage({radarNav:a.href},'*');
+  },true);
+  document.addEventListener('submit',e=>e.preventDefault(),true);
+}
+
+/* ---------- conditions ---------- */
+const LBL={le:'broj je manji ili jednak (≤)',lt:'broj je manji (<)',ge:'broj je veći ili jednak (≥)',gt:'broj je veći (>)',eq:'broj je jednak (=)',
+ between:'broj je između A i B',outside:'broj je van opsega A–B',drop_pct:'pad za X% od najviše vrednosti (30 dana)',rise_pct:'rast za X% od najniže vrednosti (30 dana)',
+ newmin:'nova najniža vrednost od početka praćenja',change:'bilo koja promena',contains:'sadrži neku od reči',missing:'NE sadrži nijednu od reči',newlines:'pojavi se nova stavka'};
+const EL_K=['le','lt','ge','gt','eq','between','outside','drop_pct','rise_pct','newmin','change','contains','missing'];
+const PG_K=['newlines','contains','missing','change'];
+const FIELDS={le:['Prag (broj)'],lt:['Prag (broj)'],ge:['Prag (broj)'],gt:['Prag (broj)'],eq:['Vrednost (broj)'],between:['A (od)','B (do)'],outside:['A (od)','B (do)'],
+ drop_pct:['Procenat pada (%)'],rise_pct:['Procenat rasta (%)'],newmin:[],change:[],contains:['Reči (zarezom razdvojene)'],missing:['Reči (zarezom razdvojene)'],newlines:['Ključne reči (prazno = bilo koja nova stavka)']};
+const HELP={drop_pct:'Pogodno za cene proizvoda: javlja kad cena padne za zadati procenat u odnosu na najvišu zabeleženu.',newmin:'Javlja svaki put kad cena probije prethodni minimum.',
+ newlines:'Pogodno za konkurse i oglase. Prva provera pamti trenutno stanje; javlja samo nove stavke. Ćirilica i latinica su isto.',contains:'Npr. „na stanju, dostupno“. Ćirilica i latinica su isto.',missing:'Npr. „rasprodato“ — javlja kad ta reč nestane ili se pojavi, zavisno od izbora.'};
+const needNum=k=>['le','lt','ge','gt','eq','between','outside','drop_pct','rise_pct','newmin'].includes(k);
+const SYM={le:'≤',lt:'<',ge:'≥',gt:'>',eq:'='};
+function condText(m){const k=m.kind,v=m.val,w=m.val2;
+  if(SYM[k])return 'broj '+SYM[k]+' '+v;
+  if(k==='between')return 'između '+v+' i '+w;if(k==='outside')return 'van opsega '+v+'–'+w;
+  if(k==='drop_pct')return 'pad ≥ '+v+'% od maksimuma';if(k==='rise_pct')return 'rast ≥ '+v+'% od minimuma';
+  if(k==='newmin')return 'nova najniža vrednost';if(k==='change')return 'bilo koja promena';
+  if(k==='contains')return 'sadrži: '+v;if(k==='missing')return 'ne sadrži: '+v;
+  return 'nove stavke'+(v?' ('+v+')':'')}
+function histVals(m){const lim=Date.now()-30*864e5;return(m.hist||[]).filter(h=>h[0]>=lim).map(h=>h[1])}
+function evalVal(m,val,prev){
+  const k=m.kind;
+  if(needNum(k)){
+    const n=parseNum(val);if(n==null)return{err:'Vrednost nije broj: „'+String(val).slice(0,40)+'“'};
+    const a=parseNum(m.val),b=parseNum(m.val2),h=histVals(m);let hit;
+    switch(k){case'le':hit=n<=a;break;case'lt':hit=n<a;break;case'ge':hit=n>=a;break;case'gt':hit=n>a;break;case'eq':hit=n===a;break;
+      case'between':hit=n>=Math.min(a,b)&&n<=Math.max(a,b);break;case'outside':hit=n<Math.min(a,b)||n>Math.max(a,b);break;
+      case'drop_pct':{const r=h.length?Math.max(...h):null;hit=r>0&&(r-n)/r*100>=a;break}
+      case'rise_pct':{const r=h.length?Math.min(...h):null;hit=r>0&&(n-r)/r*100>=a;break}
+      case'newmin':hit=h.length>=2&&n<Math.min(...h);break}
+    return{hit:!!hit,num:n};
+  }
+  if(k==='change')return{hit:prev!=null&&prev!==val};
+  const has=anyKw(val,kws(m.val));return{hit:k==='contains'?has:!has};
+}
+function extractEl(doc,m){
+  let e;try{e=doc.querySelector(m.selector)}catch(x){e=null}
+  if(!e)throw new Error('Element nije pronađen (sajt je promenio izgled — izaberi ga ponovo preko „Izmeni“)');
+  if(m.label){const tr=e.closest('tr'),c=tr&&tr.children[0],l=c?txt(c).slice(0,60):'';
+    if(l!==m.label)throw new Error('Red u tabeli se promenio (očekivano „'+m.label+'“, nađeno „'+l+'“)')}
+  return m.attr?(e.getAttribute(m.attr)||'').trim():txt(e);
+}
+function evalMon(m,doc){
+  if(m.mode==='page'){
+    const L=pageLines(doc,m);if(L.length<3)throw new Error('Na stranici nema čitljivog teksta (JavaScript stranica?)');
+    const old=new Set(m.seen||[]),fl=L.map(fold);
+    const sig=fl.slice().sort().join('|');
+    if(m.kind==='newlines'){
+      const items=m.seen?L.filter((l,i)=>!old.has(fl[i])):[];
+      const k=kws(m.val),m2=k.length?items.filter(x=>anyKw(x,k)):items;
+      return{val:L.length+' stavki',hit:m2.length>0,items:m2,L,fl,sig};
+    }
+    const prevSig=m.sig;
+    let r;
+    if(m.kind==='change')r={hit:prevSig!=null&&prevSig!==sig};else r=evalVal(m,L.join(' \n '),null);
+    return Object.assign(r,{val:L.length+' stavki',L,fl,sig});
+  }
+  const val=extractEl(doc,m);return Object.assign({val},evalVal(m,val,m.last));
+}
+
+/* ---------- notifications ---------- */
+const hm=s=>{const[a,b]=String(s||'0:0').split(':');return(+a||0)*60+(+b||0)};
+function inQuiet(){const s=S.set;if(!s.qOn)return false;const n=new Date(),x=n.getHours()*60+n.getMinutes(),f=hm(s.qFrom),t=hm(s.qTo);return f===t?false:f<t?(x>=f&&x<t):(x>=f||x<t)}
+function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.2;o.start();setTimeout(()=>{o.stop();a.close()},700)}catch(e){}}
+async function tgCall(method,params,qs,token){
+  const t=(token||S.set.tgT||'').trim();if(!t)return{ok:false,err:'Token nije upisan'};
+  const url='https://api.telegram.org/bot'+t+'/'+method+(qs||''),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);
+  try{
+    const o={signal:ac.signal,cache:'no-store'};
+    if(params){const b=new URLSearchParams();for(const k in params)b.set(k,String(params[k]));o.method='POST';o.body=b}
+    const r=await fetch(url,o),j=await r.json().catch(()=>({ok:false,description:'HTTP '+r.status}));
+    return j.ok?{ok:true,res:j.result}:{ok:false,err:j.description||('HTTP '+r.status)};
+  }catch(e){return{ok:false,err:e.name==='AbortError'?'Telegram ne odgovara (istek vremena)':'nema veze sa Telegramom — internet ili okruženje blokira api.telegram.org (otvori fajl direktno u Chrome-u, ne u pregledu/ugrađeno; pritisni 🩺 Dijagnostika)'}}
+  finally{clearTimeout(tm)}
+}
+async function tgSend(text,silent){
+  if(!S.set.tgT)return{ok:false,err:'Token nije upisan'};
+  const c=cleanChat(S.set.tgC);if(!c)return{ok:false,err:'Chat ID nije ispravan (mora biti broj)'};
+  const r=await tgCall('sendMessage',{chat_id:c,text:text.slice(0,3900),disable_notification:!!silent,disable_web_page_preview:true});
+  const prev=S.set.tgErr;S.set.tgErr=r.ok?'':r.err+' · '+new Date().toLocaleTimeString('sr-RS');save();if(prev!==S.set.tgErr&&!$('#vHome').classList.contains('hide'))render();
+  return r;
+}
+async function findChat(token){
+  let r=await tgCall('getUpdates',null,'?limit=100',token);
+  if(!r.ok&&/webhook/i.test(r.err)&&!S.set.cloud){await tgCall('deleteWebhook',{},'',token);r=await tgCall('getUpdates',null,'?limit=100',token)}
+  if(!r.ok)return r;
+  const cs=(r.res||[]).map(x=>(x.message||x.edited_message||x.channel_post||(x.my_chat_member&&{chat:x.my_chat_member.chat}))).filter(x=>x&&x.chat).map(x=>x.chat);
+  const c=cs.filter(x=>x.type==='private').pop()||cs.pop();
+  return c?{ok:true,id:String(c.id),name:c.first_name||c.title||c.username||String(c.id)}:{ok:false,err:'Bot još nije dobio nijednu poruku. Otvori bota u Telegramu, pritisni Start (ili pošalji bilo šta), pa probaj ponovo.'};
+}
+async function flushOut(){
+  const q=S.out;if(!q||!q.length||flushOut.b)return;flushOut.b=true;
+  try{while(q.length){const it=q[0];if(Date.now()-it.t>864e5||it.n>=40){q.shift();continue}
+    const r=await tgSend(it.text,it.silent);if(r.ok)q.shift();else{it.n++;break}}save()}finally{flushOut.b=false}
+}
+async function notify(title,body,o={}){
+  const quiet=inQuiet();
+  if(o.snd!==false&&!quiet){
+    if(S.set.sndOn)beep();
+    try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+    try{if('Notification' in window&&Notification.permission==='granted')new Notification(title,{body})}catch(e){}
+  }
+  if(o.tg!==false&&S.set.tgT){const r=await tgSend(title+'\n'+body,quiet);if(!r.ok){(S.out=S.out||[]).push({t:Date.now(),text:title+'\n'+body,silent:quiet,n:1});while(S.out.length>20)S.out.shift();save()}}
+}
+function askPerm(){try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+
+/* ---------- checking ---------- */
+const busy=new Set();
+function log(m,s){m.log=(m.log||[]).concat([new Date().toLocaleString('sr-RS')+' '+s]).slice(-10)}
+function summary(m){
+  const lines=['🔔 '+m.name];
+  return lines;
+}
+async function readOnce(m){
+  if(m.live&&m.mode==='el'){const val=await liveRead(m);return Object.assign({val},evalVal(m,val,m.last))}
+  if(m.mode==='json'){const t=await getHtml(m.url,false,false,'json'),val=extractJson(t,m);return Object.assign({val},evalVal(m,val,m.last))}
+  const doc=parseDoc(await getHtml(m.url,false,m.render));cleanDoc(doc);return evalMon(m,doc);
+}
+async function check(m){
+  if(m.cloud&&cloudReady())return cloudRunIds([m.id]);
+  if(busy.has(m.id))return;busy.add(m.id);
+  try{
+    let r=await readOnce(m);
+    if(r.err)throw new Error(r.err);
+    const prev=m.last,pn=parseNum(prev||'');
+    if(m.mode!=='page'&&r.num!=null&&pn&&Math.abs(r.num-pn)/Math.abs(pn)>.5){ // sumnjiv skok: potvrdi drugim očitavanjem
+      const r2=await readOnce(m);if(r2.err||r2.val!==r.val)throw new Error('Nestabilna vrednost ('+r.val+' / '+(r2.val||'?')+'), preskačem');
+    }
+    m.err=null;m.fails=0;m.n=(m.n||0)+1;
+    const now=Date.now();
+    if(prev!=null&&prev!==r.val){const c=m.chg||(m.chg=[]);c.push({t:now,a:String(prev).slice(0,80),b:String(r.val).slice(0,80)});while(c.length>300)c.shift()}
+    m.last=r.val;m.hit=!!r.hit;
+    if(m.mode==='page'){
+      const had=!!m.seen;m.sig=r.sig;
+      m.seen=r.fl.concat(m.seen||[]).filter((x,i,a)=>a.indexOf(x)===i).slice(0,800);
+      if(r.items&&r.items.length&&had){
+        m.news=r.items.map(x=>({t:now,x})).concat(m.news||[]).slice(0,30);
+        log(m,r.items.length+' novih');
+        await notify('🆕 '+m.name,r.items.length+' novih stavki:\n'+r.items.slice(0,8).map(x=>'• '+x).join('\n')+(r.items.length>8?'\n… i još '+(r.items.length-8):'')+'\n'+m.url,{tg:m.tg,snd:m.snd});
+        m.alertT=now;
+      }else if(m.kind!=='newlines'){await armAlert(m,r,prev,now)}
+    }else{
+      if(r.num!=null){const h=m.hist||(m.hist=[]),l=h[h.length-1];
+        if(!l||l[1]!==r.num||now-l[0]>=30*60000)h.push([now,r.num]);
+        const lim=now-365*864e5;while(h.length>2500||(h.length&&h[0][0]<lim))h.shift()}
+      await armAlert(m,r,prev,now);
+    }
+  }catch(e){
+    m.fails=(m.fails||0)+1;m.n=(m.n||0)+1;m.nf=(m.nf||0)+1;m.err=e.message;
+    if(m.fails===3)await notify('⚠️ '+m.name,'Provera ne uspeva: '+e.message,{tg:m.tg,snd:m.snd});
+  }finally{m.t=Date.now();busy.delete(m.id);save();render()}
+}
+async function armAlert(m,r,prev,now){
+  if(r.hit&&m.armed!==false){
+    m.armed=false;m.alertT=now;
+    const h=histVals(m),st=h.length>1?'\nMin '+fmt(Math.min(...h))+' · Max '+fmt(Math.max(...h))+' (30 dana)':'';
+    log(m,'ALARM '+r.val);
+    await notify('✅ '+m.name,(prev!=null&&prev!==r.val&&m.mode!=='page'?prev+' → ':'')+r.val+'\nUslov: '+condText(m)+st+'\n'+m.url,{tg:m.tg,snd:m.snd});
+  }else if(!r.hit){m.armed=true}
+  else if(m.rep>0&&now-(m.alertT||0)>=m.rep*60000){
+    m.alertT=now;await notify('⏰ Podsetnik: '+m.name,r.val+'\nUslov je i dalje ispunjen\n'+m.url,{tg:m.tg,snd:m.snd});
+  }
+}
+const due=m=>m.on!==false&&!(m.cloud&&cloudReady())&&Date.now()-(m.t||0)>=m.iv*60000-1000;
+function tick(){for(const m of S.mons)if(due(m))check(m);digestTick();pollTg();flushOut();cloudTick()}
+setInterval(tick,10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();wake()}});
+let wl=null;async function wake(){try{if(S.set.wake&&navigator.wakeLock&&!wl)wl=await navigator.wakeLock.request('screen');if(wl)wl.addEventListener('release',()=>{wl=null})}catch(e){wl=null}}
+
+/* ---------- telegram: izveštaj i komande ---------- */
+function statusText(){
+  if(!S.mons.length)return 'Nema praćenja.';
+  return S.mons.map(m=>(m.on===false?'⏸ ':m.err?'⚠️ ':m.hit?'✅ ':'• ')+m.name+': '+(m.last!=null?m.last.slice(0,60):'—')+'  ['+condText(m).slice(0,60)+']').join('\n');
+}
+function recent(){const lim=Date.now()-864e5,o=[];for(const m of S.mons)for(const c of m.chg||[])if(c.t>=lim)o.push([c.t,m.name+': '+c.a.slice(0,40)+' → '+c.b.slice(0,40)]);o.sort((a,b)=>b[0]-a[0]);return o.length?o.slice(0,15).map(x=>'• '+x[1]).join('\n'):'Nema promena u poslednja 24 h.'}
+function digestTick(){
+  const s=S.set;if(!s.dgOn||!s.tgT||s.cloud)return;
+  const d=new Date(),day=d.toISOString().slice(0,10);
+  if(s.dgDay===day||d.getHours()*60+d.getMinutes()<hm(s.dgAt))return;
+  s.dgDay=day;save();tgSend('📊 Dnevni izveštaj\n'+statusText()+'\n\n🕘 Promene u 24 h:\n'+recent(),true);
+}
+let polling=false;
+async function pollTg(){
+  const s=S.set;if(!s.tgT||!cleanChat(s.tgC)||!s.cmd||s.cloud||polling)return;polling=true;
+  try{
+    const r=await tgCall('getUpdates',null,'?timeout=0'+(s.tgOff!=null?'&offset='+s.tgOff:''));
+    if(!r.ok)return;
+    const first=s.tgOff==null;
+    for(const u of r.res){
+      s.tgOff=u.update_id+1;if(first)continue;
+      const m=u.message;if(!m||String(m.chat.id)!==String(s.tgC)||!m.text)continue;
+      const c=m.text.trim().split(/[\s@]/)[0].toLowerCase();
+      if(c==='/status')await tgSend(statusText());
+      else if(c==='/proveri'){await Promise.all(S.mons.filter(x=>x.on!==false).map(check));await tgSend('Provereno.\n'+statusText())}
+      else if(c==='/zadnje')await tgSend('🕘 Promene u 24 h:\n'+recent());
+      else if(c==='/pauza'){S.mons.forEach(x=>x.on=false);await tgSend('⏸ Sva praćenja pauzirana.')}
+      else if(c==='/nastavi'){S.mons.forEach(x=>x.on=true);await tgSend('▶ Praćenja nastavljena.')}
+      else if(c==='/start'||c==='/pomoc')await tgSend('Web Radar komande:\n/status – trenutne vrednosti\n/proveri – proveri sve odmah\n/zadnje – promene u poslednja 24 h\n/pauza – pauziraj sve\n/nastavi – nastavi sve');
+    }
+    if(first&&!r.res.length)s.tgOff=0;
+    save();render();
+  }catch(e){}finally{polling=false}
+}
+
+/* ---------- UI: lista ---------- */
+function render(){
+  S.mons.forEach(m=>{if(!m.created)m.created=Date.now()});
+  const L=$('#list');L.replaceChildren();
+  const q=fold($('#q').value||''),all=S.mons;
+  $('#empty').classList.toggle('hide',all.length>0);$('#warn').classList.toggle('hide',cloudReady()&&all.some(m=>m.cloud)&&all.every(m=>m.cloud));$('#q').classList.toggle('hide',all.length<1);
+  const on=all.filter(m=>m.on!==false).length,hits=all.filter(m=>m.hit&&m.on!==false),errs=all.filter(m=>m.err&&m.on!==false).length;
+  const ch=$('#chips');ch.replaceChildren();
+  if(all.length){ch.append(el('span','chip',on+' aktivnih'));if(cloudReady()){const nc=all.filter(m=>m.cloud).length;if(nc)ch.append(el('span','chip ok','☁️ '+nc+' na Cloudflare-u'));if(S.set.cloudErr)ch.append(el('span','chip bad','☁️ '+S.set.cloudErr.slice(0,70)))}if(hits.length)ch.append(el('span','chip ok',hits.length+' ispunjeno'));if(errs)ch.append(el('span','chip bad',errs+' sa greškom'))}
+  const tb=$('#tgBar'),ts=S.set;
+  if(!ts.tgT||!cleanChat(ts.tgC)){tb.textContent='📵 Telegram nije povezan — obaveštenja stižu samo u ovom browseru. Dodirni za podešavanje.';tb.classList.remove('hide')}
+  else if(ts.tgErr){tb.textContent='⚠️ Telegram: poslednje slanje nije uspelo — '+ts.tgErr+(S.out&&S.out.length?' (čeka na slanje: '+S.out.length+')':'')+'. Dodirni za podešavanje.';tb.classList.remove('hide')}
+  else tb.classList.add('hide');
+  tb.onclick=()=>$('#bSet').click();
+  const bar=$('#alarmBar');bar.classList.toggle('hide',!hits.length);
+  if(hits.length)bar.textContent='🔔 Uslov ispunjen: '+hits.map(m=>m.name+' ('+m.last+')').join(' · ');
+  renderFlt();const sorted=visibleMons(q);if(all.length&&!sorted.length)L.append(el('div','card mut','Nema praćenja za ovaj filter.'));
+  let lastG=null;
+  for(const m of sorted){
+    if(FLT.g!=='none'){const g=groupKey(m);if(g!==lastG){lastG=g;L.append(groupHead(g,sorted.filter(x=>groupKey(x)===g)))}if((S.set.coll||[]).includes(FLT.g+':'+g))continue}
+    const c=el('div','card'+(m.hit?' hit':m.err?' err':'')+(m.on===false?' off':''));c.style.cursor='pointer';c.onclick=e=>{if(!e.target.closest('button,a,summary,details'))openDet(m)};
+    c.append(el('b',null,(m.src==='tg'?'📱':'')+(m.cloud&&cloudReady()?'☁️ ':'')+(m.err?'⚠️ ':m.hit?'✅ ':'')+m.name));{const tg=[m.cat&&'📁 '+m.cat,m.own&&'👤 '+m.own].filter(Boolean).join(' · ');if(tg)c.append(el('div','mut',tg))}
+    c.append(el('div','big '+(m.err?'bad':m.hit?'ok':''),m.last!=null?m.last.slice(0,80):'—'));
+    c.append(el('div','mut','Uslov: '+condText(m)+' · na '+m.iv+' min · '+(m.t?'provereno '+new Date(m.t).toLocaleTimeString('sr-RS'):'još nije provereno')));
+    const h=histVals(m);
+    if(h.length>1)c.append(el('div','mut','Min '+fmt(Math.min(...h))+' · Max '+fmt(Math.max(...h))+' · Prosek '+fmt(h.reduce((a,b)=>a+b,0)/h.length)+' (30 dana)'));
+    if(m.err)c.append(el('div','bad',m.err));
+    if(m.news&&m.news.length){const u=el('ul','news');m.news.slice(0,5).forEach(n=>u.append(el('li',null,n.x)));c.append(u)}
+    if(h.length>1)c.append(spark(m.hist));
+    const a=el('div','row');a.style.marginTop='10px';
+    const bs=[['📈 Detalji',()=>openDet(m)],['Proveri',()=>check(m)],['✎ Izmeni',()=>editMon(m)],[m.on===false?'▶ Nastavi':'⏸ Pauza',()=>{m.on=m.on===false;save();render();cloudSync()}],['🗑',()=>{if(confirm('Obrisati „'+m.name+'“?')){if(m.cloud&&cloudReady())cf('/rm',{id:m.id}).catch(()=>{});S.mons=S.mons.filter(x=>x!==m);save();render();cloudSync()}},'d']];
+    for(const [t,f,cl] of bs){const b=el('button',cl||null,t);b.onclick=f;a.append(b)}
+    const lk=el('a',null,'Otvori sajt ↗');lk.href=m.url;lk.target='_blank';lk.rel='noopener noreferrer';lk.style.cssText='flex:0 0 auto;padding:8px 4px';a.append(lk);
+    c.append(a);
+    if(m.log&&m.log.length){const d=el('details'),s=el('summary',null,'Istorija obaveštenja');d.append(s,el('div','log',m.log.slice().reverse().join('\n')));c.append(d)}
+    L.append(c);
+  }
+}
+function spark(h){
+  const ns='http://www.w3.org/2000/svg',v=h.map(x=>x[1]),mn=Math.min(...v),mx=Math.max(...v),W=300,H=40;
+  const s=document.createElementNS(ns,'svg');s.setAttribute('viewBox',`0 0 ${W} ${H}`);s.style.cssText='width:100%;height:40px;margin-top:6px';
+  const p=document.createElementNS(ns,'polyline');
+  p.setAttribute('points',v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(mx===mn?H/2:H-3-(y-mn)/(mx-mn)*(H-6)).toFixed(1)}`).join(' '));
+  p.setAttribute('fill','none');p.setAttribute('stroke','#4f9dff');p.setAttribute('stroke-width','2');s.append(p);return s;
+}
+const VIEWS=['vHome','vWiz','vSet','vDet','vLog','vStat','vHelp'],TABS=['vHome','vLog','vStat','vSet'],NAV=['vHome'];
+const TITLES={vHome:'📡 Web Radar',vWiz:'Praćenje',vSet:'⚙️ Podešavanja',vDet:'📈 Detalji',vLog:'🔔 Dnevnik',vStat:'📊 Pregled',vHelp:'❓ Pomoć'};
+let navArmed=false,exitArm=0,toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2200)}
+function paint(){
+  const top=NAV[NAV.length-1],sh=top==='#sheet',id=sh?NAV[NAV.length-2]:top;
+  VIEWS.forEach(x=>$('#'+x).classList.toggle('hide',x!==id));$('#sheet').classList.toggle('hide',!sh);
+  document.body.dataset.v=id;$('#hTitle').textContent=TITLES[id]||'Web Radar';$('#hBack').classList.toggle('hide',NAV.length<2||sh);
+  document.querySelectorAll('#tabs [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===id&&NAV.length===1));
+  if(id==='vLog')renderLog();if(id==='vStat')renderStat();
+}
+function armNav(){if(navArmed)return;navArmed=true;history.pushState({n:NAV.length},'')}
+function push(id){NAV.push(id);if(navArmed)history.pushState({n:NAV.length},'');paint()}
+function toRoot(id){const k=NAV.length-1;NAV.length=1;NAV[0]=id;paint();if(k>0&&navArmed)history.go(-k)}
+function show(id){const cur=NAV[NAV.length-1];
+  if(id==='vHome'||(TABS.includes(id)&&NAV.length===1))return toRoot(id);
+  if(id===cur){paint();return}push(id)}
+function goBack(){if(NAV.length>1){if(navArmed)history.back();else{NAV.pop();paint()}}}
+addEventListener('popstate',e=>{
+  const n=e.state&&e.state.n!=null?e.state.n:0;
+  if(n===0){
+    if(NAV.length>1||NAV[0]!=='vHome'){NAV.length=1;NAV[0]='vHome';history.pushState({n:1},'');paint();return}
+    if(Date.now()<exitArm){exitArm=0;navArmed=false;history.back();return}
+    exitArm=Date.now()+2500;toast('Pritisni nazad još jednom za izlaz');history.pushState({n:1},'');paint();return}
+  NAV.length=Math.max(1,Math.min(NAV.length,n));paint();
+});
+['pointerup','click','touchend','keydown'].forEach(ev=>addEventListener(ev,armNav,true));
+addEventListener('pageshow',e=>{if(e.persisted)navArmed=false});
+/* prevlačenje: levo/desno menja ekran, sa leve ivice vraća nazad */
+let sw=null;
+addEventListener('touchstart',e=>{const t=e.touches[0];sw=e.touches.length===1?{x:t.clientX,y:t.clientY,t:Date.now(),el:e.target}:null},{passive:true});
+addEventListener('touchend',e=>{
+  if(!sw)return;const t=e.changedTouches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y,o=sw;sw=null;
+  if(Date.now()-o.t>600||Math.abs(dx)<80||Math.abs(dy)>50||Math.abs(dx)<Math.abs(dy)*2)return;
+  if(o.el.closest&&o.el.closest('input,select,textarea,svg,#sheet,#tabs'))return;
+  if(NAV[NAV.length-1]==='#sheet')return;
+  if(NAV.length>1){if(o.x<60&&dx>0)goBack();return}
+  const i=TABS.indexOf(NAV[0]),n=dx<0?i+1:i-1;
+  if(n>=0&&n<TABS.length){const v=TABS[n];toRoot(v);if(v==='vSet')$('#bSet').click();else if(v==='vHome')render()}
+},{passive:true});
+/* dugme za vrh */
+addEventListener('scroll',()=>$('#toTop').classList.toggle('hide',scrollY<600),{passive:true});
+$('#toTop').onclick=()=>scrollTo({top:0,behavior:'smooth'});
+addEventListener('keydown',e=>{if(e.key==='Escape')goBack()});
+document.querySelectorAll('#tabs [data-v]').forEach(b=>b.onclick=()=>{const v=b.dataset.v;toRoot(v);if(v==='vSet')$('#bSet').click();else if(v==='vHome')render()});
+$('#tNew').onclick=()=>$('#bNew').click();$('#hBack').onclick=goBack;$('#bHelp').onclick=()=>show('vHelp');
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')goBack()};
+/* ---- tema i izgled ---- */
+const ACC=['#4f9dff','#2fc56f','#ff8a3d','#c77dff','#ff5d8f','#18c5c5'];
+function applyLook(){const t=S.set.theme||'auto',dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme:dark)').matches),d=document.documentElement;
+  d.dataset.theme=dark?'dark':'light';d.style.setProperty('--ac',S.set.acc||ACC[0]);document.body.classList.toggle('compact',!!S.set.compact);
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=dark?'#0f1420':'#f3f5fa'}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',applyLook);
+const __n0=notify;notify=function(){if((S.set.muteUntil||0)>Date.now())return;return __n0.apply(this,arguments)};
+/* ---- filteri i sortiranje ---- */
+const FLT=Object.assign({f:'all',s:'hit',g:'none',c:'',o:''},(S.set&&S.set.flt)||{});
+const FLTS=[['all','Svi'],['hit','✅ Alarm'],['err','⚠️ Greške'],['off','⏸ Pauza'],['cloud','☁️ Cloud'],['tg','📱 Telegram'],['page','📰 Stranice']],SORTS=[['hit','Prvo alarmi'],['name','Ime A–Z'],['chg','Poslednja promena'],['new','Najnovije dodato']];
+const lastChg=m=>{const c=m.chg&&m.chg[m.chg.length-1];return c?c.t:0};
+const uniq=k=>[...new Set(S.mons.map(m=>m[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'sr'));
+function fillLists(){[['dlCat','cat'],['dlOwn','own']].forEach(([id,k])=>{const d=$('#'+id);d.replaceChildren();uniq(k).forEach(v=>{const o=el('option');o.value=v;d.append(o)})})}
+function groupKey(m){const g=FLT.g;return g==='cat'?(m.cat||'Bez kategorije'):g==='own'?(m.own||'Bez pripadnosti'):g==='mode'?({el:'Vrednost sa stranice',json:'JSON / API',page:'Cela stranica / lista'}[m.mode]||m.mode):g==='status'?(m.on===false?'⏸ Pauzirano':m.err?'⚠️ Greške':m.hit?'✅ Uslov ispunjen':'▫️ Na čekanju'):''}
+function visibleMons(q){
+  const f=FLT.f,ws=String(q||'').split(/\s+/).filter(Boolean);
+  const ok=m=>(f==='all'||(f==='hit'&&m.hit&&m.on!==false)||(f==='err'&&m.err&&m.on!==false)||(f==='off'&&m.on===false)||(f==='cloud'&&m.cloud)||(f==='tg'&&m.src==='tg')||(f==='page'&&m.mode==='page'))&&(!FLT.c||m.cat===FLT.c)&&(!FLT.o||m.own===FLT.o);
+  const cmp={hit:(x,y)=>(y.hit?1:0)-(x.hit?1:0),name:(x,y)=>x.name.localeCompare(y.name,'sr'),chg:(x,y)=>lastChg(y)-lastChg(x),new:(x,y)=>(y.created||0)-(x.created||0)}[FLT.s];
+  const a=S.mons.filter(m=>{if(!ok(m))return false;if(!ws.length)return true;const h=fold([m.name,m.url,m.cat,m.own,m.last,m.err,m.kind].join(' '));return ws.every(x=>h.includes(x))}).sort(cmp);
+  if(FLT.g!=='none')a.sort((x,y)=>groupKey(x).localeCompare(groupKey(y),'sr'));return a}
+function renderFlt(){
+  const r=$('#flt');r.replaceChildren();r.classList.toggle('hide',!S.mons.length);S.set.flt=Object.assign({},FLT);$('#q').placeholder='🔍 Pretraži: naziv, sajt, kategorija, vrednost, greška…';
+  for(const [k,t] of FLTS){const b=el('button',FLT.f===k?'on':null,t);b.onclick=()=>{FLT.f=k;render()};r.append(b)}
+  const mk=(opts,val,fn)=>{const s=el('select');opts.forEach(([k,t])=>{const o=el('option',null,t);o.value=k;s.append(o)});s.value=val;s.onchange=()=>{fn(s.value);render()};r.append(s)};
+  mk(SORTS,FLT.s,v=>FLT.s=v);
+  mk([['none','🗂 Bez grupisanja'],['cat','🗂 Po kategoriji'],['own','🗂 Po pripadnosti'],['mode','🗂 Po tipu'],['status','🗂 Po statusu']],FLT.g,v=>FLT.g=v);
+  const cs=uniq('cat'),os=uniq('own');
+  if(cs.length)mk([['','📁 Sve kategorije'],...cs.map(x=>[x,'📁 '+x])],FLT.c,v=>FLT.c=v);
+  if(os.length)mk([['','👤 Sva pripadnost'],...os.map(x=>[x,'👤 '+x])],FLT.o,v=>FLT.o=v);
+  if((S.set.muteUntil||0)>Date.now())$('#chips').append(el('span','chip warn','🔕 utišano do '+new Date(S.set.muteUntil).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'})))}
+function groupHead(g,arr){
+  const key=FLT.g+':'+g,col=(S.set.coll||[]).includes(key),d=el('div','gh'),n=arr.length,h=arr.filter(m=>m.hit&&m.on!==false).length,e=arr.filter(m=>m.err&&m.on!==false).length;
+  const a=el('button',null,'⟳');a.onclick=ev=>{ev.stopPropagation();arr.filter(m=>m.on!==false).forEach(check);toast('Proveravam grupu…')};
+  const allOff=arr.every(m=>m.on===false),p=el('button',null,allOff?'▶':'⏸');p.onclick=ev=>{ev.stopPropagation();arr.forEach(m=>m.on=allOff);save();render();cloudSync();toast(allOff?'Grupa nastavljena':'Grupa pauzirana')};
+  d.onclick=()=>{const c=S.set.coll||(S.set.coll=[]),i=c.indexOf(key);i<0?c.push(key):c.splice(i,1);save();render()};
+  d.append(el('span','gt',(col?'▸ ':'▾ ')+g),el('span','mut',n+(h?' · ✅'+h:'')+(e?' · ⚠️'+e:'')),a,p);return d}
+/* ---- meni ---- */
+function setAll(on){S.mons.forEach(m=>m.on=on);save();render();cloudSync();toast(on?'Sva praćenja nastavljena':'Sva praćenja pauzirana')}
+function mute(h){S.set.muteUntil=h?Date.now()+h*36e5:0;S.set.muT=Date.now();save();render();cloudSync();toast(h?'Obaveštenja utišana '+h+' h':'Obaveštenja uključena')}
+function openMenu(){
+  const L=$('#shL'),mu=(S.set.muteUntil||0)>Date.now();L.replaceChildren();
+  const it=[['⟳ Proveri sve odmah',()=>{S.mons.filter(m=>m.on!==false).forEach(check);toast('Proveravam…')}],['⏸ Pauziraj sva praćenja',()=>setAll(false)],['▶ Nastavi sva praćenja',()=>setAll(true)],
+   mu?['🔔 Uključi obaveštenja',()=>mute(0)]:['🔕 Utišaj obaveštenja 1 h',()=>mute(1)],...(mu?[]:[['🔕 Utišaj obaveštenja 8 h',()=>mute(8)]]),
+   ['🌓 Tema: '+({auto:'automatska',dark:'tamna',light:'svetla'}[S.set.theme||'auto']),()=>{S.set.theme={auto:'dark',dark:'light',light:'auto'}[S.set.theme||'auto'];save();applyLook()}],
+   ['🎨 Boja akcenta (promeni)',()=>{S.set.acc=ACC[(ACC.indexOf(S.set.acc||ACC[0])+1)%ACC.length];save();applyLook()}],
+   ['📏 Kompaktan prikaz: '+(S.set.compact?'uključen':'isključen'),()=>{S.set.compact=!S.set.compact;save();applyLook()}],
+   ['📋 Kopiraj izveštaj',()=>{const t='Web Radar — '+new Date().toLocaleString('sr-RS')+'\n'+statusText();navigator.clipboard?navigator.clipboard.writeText(t).then(()=>toast('Kopirano'),()=>toast('Kopiranje nije dozvoljeno')):toast('Kopiranje nije dostupno')}],
+   ['⬇ Izvezi sve (backup)',()=>$('#bExp').click()],['❓ Pomoć',()=>setTimeout(()=>show('vHelp'),60)]];
+  for(const [t,f] of it){const b=el('button',null,t);b.onclick=()=>{f();if(NAV[NAV.length-1]==='#sheet')goBack()};L.append(b)}
+  push('#sheet');
+}
+$('#bMenu').onclick=openMenu;
+/* ---- dnevnik ---- */
+const LG={f:'all',d:7,q:''};$('#lq').oninput=()=>{LG.q=fold($('#lq').value.trim());renderLog()};
+function dayLabel(t){const d=new Date(t),n=new Date(),q=x=>x.toDateString();return q(d)===q(n)?'Danas':q(d)===q(new Date(n-864e5))?'Juče':d.toLocaleDateString('sr-RS',{weekday:'long',day:'numeric',month:'long'})}
+function renderLog(){
+  const F=$('#lgF'),L=$('#lgL');F.replaceChildren();L.replaceChildren();
+  [['all','Sve'],['chg','Promene'],['new','Nove stavke']].forEach(([k,t])=>{const b=el('button',LG.f===k?'on':null,t);b.onclick=()=>{LG.f=k;renderLog()};F.append(b)});
+  [[1,'24 h'],[7,'7 dana'],[30,'30 dana'],[0,'Sve']].forEach(([d,t])=>{const b=el('button',LG.d===d?'on':null,t);b.onclick=()=>{LG.d=d;renderLog()};F.append(b)});
+  const lim=LG.d?Date.now()-LG.d*864e5:0,ev=[];
+  for(const m of S.mons){(m.chg||[]).forEach(c=>ev.push({t:c.t,m,k:'chg',x:c.a+' → '+c.b}));(m.news||[]).forEach(n=>ev.push({t:n.t,m,k:'new',x:n.x}))}
+  const R=ev.filter(e=>e.t>=lim&&(LG.f==='all'||e.k===LG.f)&&(!LG.q||LG.q.split(' ').every(x=>fold(e.m.name+' '+e.x+' '+(e.m.cat||'')).includes(x)))).sort((a,b)=>b.t-a.t).slice(0,300);
+  if(!R.length){L.append(el('div','card mut','Nema zabeleženih promena u ovom periodu.'));return}
+  let last='';for(const e of R){const dl=dayLabel(e.t);if(dl!==last){last=dl;L.append(el('div','mut dh',dl))}
+    const c=el('div','card ev');c.append(el('b',null,(e.k==='new'?'🆕 ':'🔁 ')+e.m.name),el('div',null,e.x.slice(0,160)),el('div','mut',new Date(e.t).toLocaleTimeString('sr-RS',{hour:'2-digit',minute:'2-digit'})));c.onclick=()=>openDet(e.m);L.append(c)}
+}
+/* ---- pregled ---- */
+function lrow(a,b,f,cl){const r=el('div','lr');r.append(el('span',null,a),el('span',cl||null,b));if(f){r.style.cursor='pointer';r.onclick=f}return r}
+function renderStat(){
+  const A=S.mons,on=A.filter(m=>m.on!==false),sum=k=>A.reduce((a,m)=>a+(m[k]||0),0),n=sum('n'),nf=sum('nf'),now=Date.now();
+  const cnt=(m,a,b)=>(m.chg||[]).filter(c=>c.t>=a&&c.t<b).length,tot=(a,b)=>A.reduce((x,m)=>x+cnt(m,a,b),0);
+  const G=[['Praćenja',A.length+' ('+on.length+' aktivno)'],['Uslov ispunjen',on.filter(m=>m.hit).length],['Greške',on.filter(m=>m.err).length],['Provera ukupno',n],['Uspešnost',n?(Math.round((1-nf/n)*1000)/10)+'%':'—'],['Promene 24 h / 7 d',tot(now-864e5,now+1)+' / '+tot(now-7*864e5,now+1)]];
+  const g=$('#sGrid');g.replaceChildren();G.forEach(([a,b])=>{const d=el('div','st');d.append(el('span',null,a),el('b',null,String(b)));g.append(d)});
+  const days=[...Array(14)].map((_,i)=>{const t=new Date();t.setHours(0,0,0,0);t.setDate(t.getDate()-13+i);return t.getTime()}),c=days.map(t=>tot(t,t+864e5)),mx=Math.max(1,...c);
+  $('#sBars').innerHTML='<svg viewBox="0 0 280 64" style="width:100%;height:72px;margin-top:8px">'+c.map((v,i)=>`<rect x="${i*20+2}" y="${60-v/mx*54}" width="16" height="${Math.max(v/mx*54,2)}" rx="3" fill="var(--ac)" opacity="${v?1:.25}"/>`).join('')+'</svg>';
+  const T=$('#sTop');T.replaceChildren();const top=A.map(m=>[m,cnt(m,now-7*864e5,now+1)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  top.length?top.forEach(([m,k])=>T.append(lrow(m.name,k+' promena',()=>openDet(m)))):T.append(el('div','mut','Još nema promena.'));
+  const M=$('#sMov');M.replaceChildren();const mv=[];
+  for(const m of A){const h=(m.hist||[]).filter(x=>x[0]>=now-7*864e5);if(h.length>1&&h[0][1]){mv.push([m,(h[h.length-1][1]-h[0][1])/Math.abs(h[0][1])*100])}}
+  mv.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6).forEach(([m,p])=>M.append(lrow(m.name,(p>0?'▲ +':p<0?'▼ ':'= ')+(Math.round(p*10)/10).toString().replace('.',',')+'%',()=>openDet(m),p>0?'ok':p<0?'bad':'mut')));
+  if(!mv.length)M.append(el('div','mut','Nema brojčanih praćenja sa istorijom.'));
+  const H=$('#sHealth');H.replaceChildren();const bad=A.filter(m=>m.err&&m.on!==false);
+  bad.length?bad.forEach(m=>H.append(lrow('⚠️ '+m.name,m.err.slice(0,60),()=>openDet(m),'bad'))):H.append(el('div','ok','Sve radi ✅'));
+}
+
+$('#q').oninput=render;
+$('#bAll').onclick=()=>S.mons.filter(m=>m.on!==false).forEach(check);
+
+/* ---------- živi prikaz (izvršava JavaScript sajta) ---------- */
+function liveShim(){
+  try{localStorage.getItem('x')}catch(e){const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};
+    try{Object.defineProperty(window,'localStorage',{value:mk()});Object.defineProperty(window,'sessionStorage',{value:mk()})}catch(x){}}
+  try{document.cookie='a=1'}catch(e){try{Object.defineProperty(document,'cookie',{get:()=>'',set:()=>{}})}catch(x){}}
+  const pend={};let seq=0;
+  addEventListener('message',e=>{const d=e.data;if(d&&d.radarRes&&pend[d.id]){pend[d.id](d);delete pend[d.id]}});
+  function pf(url,method,body){return new Promise((res,rej)=>{
+    let abs;try{abs=new URL(url,document.baseURI).href}catch(e){return rej(new TypeError('bad url'))}
+    if(!/^https?:/i.test(abs)||(method||'GET').toUpperCase()!=='GET')return rej(new TypeError('nepodržan zahtev'));
+    const id=++seq;pend[id]=res;parent.postMessage({radarFetch:true,id,url:abs},'*');
+    setTimeout(()=>{if(pend[id]){delete pend[id];rej(new TypeError('istek vremena'))}},25000)})}
+  const of=window.fetch;
+  window.fetch=function(i,o){const u=typeof i==='string'?i:(i&&i.url)||String(i);const m=(o&&o.method)||(i&&i.method)||'GET';
+    return pf(u,m).then(d=>{if(d.err)throw new TypeError(d.err);return new Response(d.text,{status:d.status||200,headers:{'content-type':d.ct||'text/plain'}})})};
+  function X(){this.readyState=0;this.status=0;this.responseText='';this.response=null;this.responseType='';this._l={};this._h={}}
+  X.prototype={open(m,u){this._m=m;this._u=u;this.readyState=1;this._f('readystatechange')},setRequestHeader(){},getResponseHeader(k){return/content-type/i.test(k)?this._ct:null},getAllResponseHeaders(){return''},abort(){},overrideMimeType(){},
+    addEventListener(t,f){(this._l[t]=this._l[t]||[]).push(f)},removeEventListener(t,f){this._l[t]=(this._l[t]||[]).filter(x=>x!==f)},
+    _f(t){const e={type:t,target:this};if(this['on'+t])try{this['on'+t](e)}catch(x){}(this._l[t]||[]).forEach(f=>{try{f(e)}catch(x){}})},
+    send(){pf(this._u,this._m).then(d=>{if(d.err)throw 0;this.status=d.status||200;this.statusText='OK';this._ct=d.ct;this.responseText=d.text;
+        this.response=this.responseType==='json'?(()=>{try{return JSON.parse(d.text)}catch(e){return null}})():d.text;this.readyState=4;this._f('readystatechange');this._f('load');this._f('loadend')}).catch(()=>{this.readyState=4;this.status=0;this._f('readystatechange');this._f('error');this._f('loadend')})}};
+  window.XMLHttpRequest=X;
+}
+function liveCode(cfg){
+  let last=null,st=0;const t0=Date.now();
+  const iv=setInterval(()=>{
+    let e=null;try{e=document.querySelector(cfg.sel)}catch(x){}
+    if(e){let v=cfg.attr?(e.getAttribute(cfg.attr)||''):(e.textContent||'');v=v.replace(/\s+/g,' ').trim();
+      let lab='';if(cfg.label){const tr=e.closest('tr'),c=tr&&tr.children[0];lab=c?(c.textContent||'').replace(/\s+/g,' ').trim().slice(0,60):''}
+      if(cfg.num?/\d/.test(v):!!v){if(v===last)st++;else{st=0;last=v}
+        if(st>=3){clearInterval(iv);parent.postMessage({radarLive:cfg.id,val:v,lab},'*');return}}}
+    if(Date.now()-t0>cfg.ms){clearInterval(iv);parent.postMessage({radarLive:cfg.id,err:e?'Vrednost nije stigla u živom prikazu (sajt ne učitava podatke ovde)':'Element nije pronađen u živom prikazu'},'*')}
+  },500);
+}
+function prepareLive(raw,url,extraJs){
+  const d=parseDoc(raw);
+  d.querySelectorAll('meta[http-equiv],base,iframe,noscript').forEach(n=>n.remove());
+  d.querySelectorAll('[integrity]').forEach(n=>n.removeAttribute('integrity'));d.querySelectorAll('[crossorigin]').forEach(n=>n.removeAttribute('crossorigin'));
+  const h=d.head||d.documentElement.insertBefore(d.createElement('head'),d.body),b=d.createElement('base');b.href=url;
+  const sh=d.createElement('script');sh.textContent='('+liveShim.toString()+')()';
+  h.prepend(sh);h.prepend(b);
+  if(extraJs){const x=d.createElement('script');x.textContent=extraJs;sh.after(x)}
+  return '<!doctype html>'+d.documentElement.outerHTML;
+}
+async function relay(ev){
+  const d=ev.data;
+  try{const t=await getHtml(d.url,false,false,'text');ev.source.postMessage({radarRes:true,id:d.id,text:t,status:200,ct:/^\s*[\[{]/.test(t)?'application/json':'text/html'},'*')}
+  catch(e){try{ev.source.postMessage({radarRes:true,id:d.id,err:e.message},'*')}catch(x){}}
+}
+function liveRead(m){
+  return new Promise(async(res,rej)=>{
+    let raw;try{raw=await getHtml(m.url,false,false)}catch(e){return rej(e)}
+    const id='l'+Date.now()+Math.random().toString(36).slice(2,6),f=document.createElement('iframe');
+    f.setAttribute('sandbox','allow-scripts');f.style.cssText='position:fixed;left:0;top:0;width:420px;height:800px;opacity:0;pointer-events:none;z-index:-1;border:0';
+    const cfg={id,sel:m.selector,attr:m.attr||'',label:!!m.label,num:needNum(m.kind),ms:28000};
+    let tm;const done=(fn,v)=>{clearTimeout(tm);removeEventListener('message',h);f.remove();fn(v)};
+    const h=ev=>{if(ev.source!==f.contentWindow||!ev.data)return;
+      if(ev.data.radarFetch)return relay(ev);
+      if(ev.data.radarLive===id){const d=ev.data;if(d.err)return done(rej,new Error(d.err));
+        if(m.label&&d.lab!==m.label)return done(rej,new Error('Red u tabeli se promenio (očekivano „'+m.label+'“, nađeno „'+d.lab+'“)'));
+        done(res,d.val)}};
+    addEventListener('message',h);tm=setTimeout(()=>done(rej,new Error('Istek vremena (živo učitavanje)')),45000);
+    f.srcdoc=prepareLive(raw,m.url,'('+liveCode.toString()+')('+JSON.stringify(cfg)+')');document.body.append(f);
+  });
+}
+
+/* ---------- UI: detalji, statistika, grafikoni ---------- */
+const NS='http://www.w3.org/2000/svg';
+const sv=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
+const fdt=(t,long)=>new Date(t).toLocaleString('sr-RS',long?{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}:{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const ago=t=>{const d=Date.now()-t,m=Math.round(d/6e4);return m<1?'upravo':m<60?'pre '+m+' min':m<1440?'pre '+Math.round(m/60)+' h':'pre '+Math.round(m/1440)+' d'};
+let DET={m:null,range:7};
+const RANGES=[['24 h',1],['7 dana',7],['30 dana',30],['Sve',0]];
+function thresholds(m){
+  const a=parseNum(m.val),b=parseNum(m.val2);
+  if(['le','lt','ge','gt','eq'].includes(m.kind)&&a!=null)return[[a,'prag '+fmt(a)]];
+  if(['between','outside'].includes(m.kind)&&a!=null&&b!=null)return[[a,'A '+fmt(a)],[b,'B '+fmt(b)]];
+  return[];
+}
+function drawChart(host,pts,th){
+  host.replaceChildren();
+  if(pts.length<2){host.append(el('div','mut','Za grafikon treba bar dve zabeležene vrednosti u ovom periodu. Biće dostupan posle sledećih provera.'));return}
+  const W=340,H=210,L=48,R=12,T=12,B=26,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  let mn=Math.min(...ys),mx=Math.max(...ys);th.forEach(t=>{mn=Math.min(mn,t[0]);mx=Math.max(mx,t[0])});
+  if(mn===mx){const e=Math.abs(mn)*1e-4||1;mn-=e;mx+=e}const pad=(mx-mn)*.08;mn-=pad;mx+=pad;
+  const span=mx-mn,dec=Math.min(6,Math.max(span>=10?0:2,Math.ceil(-Math.log10(span/4))));
+  let wide=0;for(let i=0;i<=4;i++){wide=Math.max(wide,(mn+span*i/4).toFixed(dec).length)}
+  const LL=Math.max(L,wide*5.6+10);
+  const x0=xs[0],x1=xs[xs.length-1],sx=t=>LL+(t-x0)/((x1-x0)||1)*(W-LL-R),sy=v=>T+(1-(v-mn)/(mx-mn))*(H-T-B);
+  const svg=sv('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Grafikon vrednosti kroz vreme'});svg.style.cssText='width:100%;height:auto;display:block;touch-action:pan-y';
+  for(let i=0;i<=4;i++){const v=mn+span*i/4,y=sy(v);sv('line',{x1:LL,x2:W-R,y1:y,y2:y,stroke:'#2a3550','stroke-width':1},svg);
+    const t=sv('text',{x:LL-6,y:y+3,'text-anchor':'end','font-size':10,fill:'#8f9bb5'},svg);t.textContent=v.toFixed(dec).replace('.',',')}
+  const longSpan=(x1-x0)>36*36e5;
+  for(let i=0;i<=3;i++){const t=x0+(x1-x0)*i/3,x=sx(t),a=i===0?'start':i===3?'end':'middle';
+    const e=sv('text',{x,y:H-8,'text-anchor':a,'font-size':10,fill:'#8f9bb5'},svg);
+    e.textContent=new Date(t).toLocaleString('sr-RS',longSpan?{day:'2-digit',month:'2-digit'}:{hour:'2-digit',minute:'2-digit'})}
+  for(const [v,lb] of th){const y=sy(v);sv('line',{x1:L,x2:W-R,y1:y,y2:y,stroke:'#f0b429','stroke-width':1.5,'stroke-dasharray':'5 4'},svg);
+    const t=sv('text',{x:W-R-2,y:y-4,'text-anchor':'end','font-size':10,fill:'#f0b429'},svg);t.textContent=lb}
+  sv('polyline',{points:pts.map(p=>sx(p[0]).toFixed(1)+','+sy(p[1]).toFixed(1)).join(' '),fill:'none',stroke:'#4f9dff','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+  const last=pts[pts.length-1];sv('circle',{cx:sx(last[0]),cy:sy(last[1]),r:4,fill:'#4f9dff',stroke:'#18202f','stroke-width':2},svg);
+  const cross=sv('line',{y1:T,y2:H-B,stroke:'#8f9bb5','stroke-width':1,opacity:0},svg),dot=sv('circle',{r:5,fill:'#4f9dff',stroke:'#18202f','stroke-width':2,opacity:0},svg);
+  const tip=el('div','tip');tip.style.display='none';
+  const hit=sv('rect',{x:LL,y:T,width:W-LL-R,height:H-T-B,fill:'transparent'},svg);
+  const mv=e=>{const r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*W;let b=0,bd=1e18;
+    for(let i=0;i<pts.length;i++){const d=Math.abs(sx(pts[i][0])-vx);if(d<bd){bd=d;b=i}}
+    const p=pts[b],cx=sx(p[0]),cy=sy(p[1]);cross.setAttribute('x1',cx);cross.setAttribute('x2',cx);cross.setAttribute('opacity',1);
+    dot.setAttribute('cx',cx);dot.setAttribute('cy',cy);dot.setAttribute('opacity',1);
+    tip.textContent=fdt(p[0],true)+'  ·  '+fmt(p[1]);tip.style.display='block';
+    const px=cx/W*r.width;tip.style.left=Math.max(0,Math.min(r.width-150,px-70))+'px';tip.style.top='0px'};
+  const lv=()=>{cross.setAttribute('opacity',0);dot.setAttribute('opacity',0);tip.style.display='none'};
+  hit.addEventListener('pointermove',mv);hit.addEventListener('pointerdown',mv);hit.addEventListener('pointerleave',lv);
+  host.append(svg,tip);
+}
+function drawBars(host,chg){
+  host.replaceChildren();
+  const days=[],now=new Date();now.setHours(0,0,0,0);
+  for(let i=13;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);days.push({t:d.getTime(),n:0})}
+  for(const c of chg||[]){const d=new Date(c.t);d.setHours(0,0,0,0);const x=days.find(y=>y.t===d.getTime());if(x)x.n++}
+  const mx=Math.max(1,...days.map(d=>d.n)),W=340,H=110,L=24,B=20,T=8,bw=(W-L-6)/14;
+  const svg=sv('svg',{viewBox:'0 0 '+W+' '+H,role:'img','aria-label':'Broj promena po danima'});svg.style.cssText='width:100%;height:auto;display:block';
+  for(const v of[0,mx]){const y=T+(1-v/mx)*(H-T-B);sv('line',{x1:L,x2:W,y1:y,y2:y,stroke:'#2a3550'},svg);const t=sv('text',{x:L-5,y:y+3,'text-anchor':'end','font-size':10,fill:'#8f9bb5'},svg);t.textContent=v}
+  days.forEach((d,i)=>{const h=d.n/mx*(H-T-B),x=L+i*bw+1;
+    if(d.n){const r=sv('rect',{x,y:T+(H-T-B)-h,width:bw-2,height:h,rx:3,fill:'#4f9dff'},svg);const t=sv('title',{},r);t.textContent=new Date(d.t).toLocaleDateString('sr-RS')+': '+d.n+' promena'}
+    if(i%3===0||i===13){const t=sv('text',{x:x+(bw-2)/2,y:H-5,'text-anchor':'middle','font-size':9,fill:'#8f9bb5'},svg);t.textContent=new Date(d.t).getDate()+'.'+(new Date(d.t).getMonth()+1)}});
+  host.append(svg);
+}
+function openDet(m){DET.m=m;DET.range=m.hist&&m.hist.length>1?7:0;show('vDet');window.scrollTo(0,0);renderDet()}
+function stat(g,k,v){const d=el('div','st');d.append(el('span',null,k),el('b',null,v));g.append(d)}
+function renderDet(){
+  const m=DET.m;if(!m)return;
+  $('#dTitle').textContent=m.name;$('#dSub').textContent='Uslov: '+condText(m)+' · na '+m.iv+' min';
+  $('#dVal').textContent=m.last!=null?m.last.slice(0,60):'—';$('#dVal').className='big '+(m.err?'bad':m.hit?'ok':'');
+  const R=$('#dRange');R.replaceChildren();
+  for(const [t,d] of RANGES){const b=el('button',DET.range===d?'on':null,t);b.onclick=()=>{DET.range=d;renderDet()};R.append(b)}
+  const since=DET.range?Date.now()-DET.range*864e5:0,pts=(m.hist||[]).filter(h=>h[0]>=since);
+  drawChart($('#dChart'),pts,thresholds(m));
+  const g=$('#dStats');g.replaceChildren();const v=pts.map(p=>p[1]);
+  if(v.length){
+    const mn=Math.min(...v),mx=Math.max(...v),av=v.reduce((a,b)=>a+b,0)/v.length,sd=Math.sqrt(v.reduce((a,b)=>a+(b-av)**2,0)/v.length),so=v.slice().sort((a,b)=>a-b),med=so.length%2?so[(so.length-1)/2]:(so[so.length/2-1]+so[so.length/2])/2;
+    const first=v[0],last=v[v.length-1],dl=last-first,pc=first?dl/Math.abs(first)*100:0;
+    stat(g,'Trenutno',fmt(last));stat(g,'Promena u periodu',(dl>0?'▲ +':dl<0?'▼ ':'= ')+fmt(Math.round(dl*10000)/10000)+' ('+(pc>0?'+':'')+(pc!==0&&Math.abs(pc)<0.01?pc.toFixed(4):pc.toFixed(2)).replace('.',',')+'%)');
+    const imn=pts.find(p=>p[1]===mn),imx=pts.find(p=>p[1]===mx);
+    stat(g,'Najniže',fmt(mn)+' · '+fdt(imn[0]));stat(g,'Najviše',fmt(mx)+' · '+fdt(imx[0]));
+    stat(g,'Prosek',fmt(Math.round(av*10000)/10000));stat(g,'Medijana',fmt(med));
+    stat(g,'Raspon (max−min)',fmt(Math.round((mx-mn)*10000)/10000));stat(g,'Std. devijacija',fmt(Math.round(sd*10000)/10000));
+    stat(g,'Zabeleženih tačaka',String(v.length));
+  }
+  const ch=(m.chg||[]).filter(c=>c.t>=since);
+  stat(g,'Promena vrednosti',String(ch.length));
+  stat(g,'Poslednja promena',ch.length?ago(ch[ch.length-1].t):'—');
+  stat(g,'Uspešnih provera',m.n?Math.round((m.n-(m.nf||0))/m.n*1000)/10+'% ('+m.n+')':'—');
+  stat(g,'Prati se od',m.created?new Date(m.created).toLocaleDateString('sr-RS'):'—');
+  drawBars($('#dBars'),m.chg);
+  const L=$('#dLog');L.replaceChildren();
+  const all=(m.chg||[]).slice().reverse().slice(0,80);
+  if(!all.length)L.append(el('div','mut','Još nema zabeleženih promena. Svaka promena vrednosti upisuje se ovde.'));
+  for(const c of all){
+    const a=parseNum(c.a),b=parseNum(c.b);let ex='';
+    if(a!=null&&b!=null&&!(m.mode==='page')){const d=b-a;ex='  ('+(d>0?'▲ +':'▼ ')+fmt(Math.round(d*10000)/10000)+(a?', '+(d/Math.abs(a)*100).toFixed(2).replace('.',',')+'%':'')+')'}
+    const r=el('div','lr');r.append(el('span',null,fdt(c.t,true)),el('span',null,c.a+' → '+c.b+ex));L.append(r);
+  }
+}
+$('#dBack').onclick=()=>{goBack();render()};
+$('#dCheck').onclick=async()=>{if(DET.m){await check(DET.m);renderDet()}};
+$('#dEdit').onclick=()=>{if(DET.m)editMon(DET.m)};
+$('#dClr').onclick=()=>{if(DET.m&&confirm('Obrisati dnevnik promena i istoriju grafikona za ovo praćenje?')){DET.m.chg=[];DET.m.hist=[];save();renderDet()}};
+$('#dCsv').onclick=()=>{const m=DET.m;if(!m)return;
+  const q=x=>'"'+String(x).replace(/"/g,'""')+'"';
+  let c='﻿vreme,vrednost\n'+(m.hist||[]).map(h=>new Date(h[0]).toISOString()+','+h[1]).join('\n')+'\n\nvreme,staro,novo\n'+(m.chg||[]).map(x=>new Date(x.t).toISOString()+','+q(x.a)+','+q(x.b)).join('\n');
+  const a=el('a');a.href=URL.createObjectURL(new Blob([c],{type:'text/csv;charset=utf-8'}));a.download=(m.name.replace(/[^\w-]+/g,'_')||'radar')+'.csv';a.click()};
+
+/* ---------- UI: čarobnjak / izmena ---------- */
+let W={edit:null,pick:null,lines:null,url:'',doc:null,hist:[]};
+function setKinds(mode,sel){
+  $('#ignBox').classList.toggle('hide',mode!=='page');
+  const ks=mode==='page'?PG_K:EL_K,k=$('#kind');k.replaceChildren();
+  for(const x of ks){const o=el('option',null,LBL[x]);o.value=x;k.append(o)}
+  k.value=ks.includes(sel)?sel:ks[0];kindUI();
+}
+function kindUI(){
+  const k=$('#kind').value,f=FIELDS[k]||[];
+  $('#f1').classList.toggle('hide',f.length<1);$('#f2').classList.toggle('hide',f.length<2);
+  if(f[0])$('#l1').textContent=f[0];if(f[1])$('#l2').textContent=f[1];
+  $('#kindHelp').textContent=HELP[k]||'';
+}
+$('#kind').onchange=kindUI;
+function resetWiz(){
+  W={edit:null,pick:null,lines:null,url:'',doc:null,hist:[]};$('#bBackNav').classList.add('hide');
+  $('#wizTitle').textContent='Novo praćenje';$('#mode').disabled=false;$('#mode').value='el';
+  $('#url').value='';$('#loadMsg').textContent='';$('#val').value='';$('#val2').value='';$('#name').value='';$('#cat').value='';$('#own').value='';$('#hdr').value='';fillLists();
+  ['pickCard','pageCard','condCard','apiCard','jsonCard'].forEach(i=>$('#'+i).classList.add('hide'));$('#bDup').classList.add('hide');
+  $('#ign').value='';$('#igd').checked=false;$('#tcMsg').textContent='';$('#iv').value=String(S.set.defIv);$('#rnd').checked=false;$('#live').checked=false;$('#rep').value='0';$('#oTg').checked=true;$('#oSnd').checked=true;$('#oCloud').checked=cloudReady();$('#cloudLbl').classList.toggle('hide',!cloudReady());
+  setKinds('el');
+}
+$('#bNew').onclick=()=>{resetWiz();show('vWiz')};
+$('#bCancel').onclick=()=>goBack();
+$('#mode').onchange=()=>{const m=$('#mode').value;setKinds(m);
+  ['pickCard','pageCard','condCard','apiCard','jsonCard'].forEach(i=>$('#'+i).classList.add('hide'));W.pick=null;W.lines=null;if(m!=='json'&&W.doc)afterLoad(W.doc)};
+function editMon(m){
+  resetWiz();W.edit=m;$('#wizTitle').textContent='Izmena: '+m.name;
+  $('#mode').value=m.mode||'el';$('#mode').disabled=true;setKinds(m.mode||'el',m.kind);
+  $('#url').value=m.url;$('#val').value=m.val||'';$('#val2').value=m.val2||'';$('#name').value=m.name;$('#cat').value=m.cat||'';$('#own').value=m.own||'';$('#hdr').value=m.hdr||'';fillLists();
+  $('#ign').value=m.ign||'';$('#igd').checked=!!m.igd;$('#rnd').checked=!!m.render;$('#live').checked=!!m.live;$('#iv').value=String(m.iv);$('#rep').value=String(m.rep||0);$('#oTg').checked=m.tg!==false;$('#oSnd').checked=m.snd!==false;$('#oCloud').checked=!!m.cloud;$('#cloudLbl').classList.toggle('hide',!cloudReady());
+  $('#loadMsg').textContent=(m.mode==='page'?'':'Element ostaje isti. Ako želiš da izabereš drugi, pritisni „Učitaj“. ')+'Uslov i ostalo menjaš ispod.';
+  $('#condCard').classList.remove('hide');$('#bDup').classList.remove('hide');kindUI();show('vWiz');
+}
+function afterLoad(doc){
+  const mode=$('#mode').value;$('#jsonCard').classList.add('hide');
+  if(mode!=='page'){$('#apiCard').classList.remove('hide');$('#apiMsg').textContent='';$('#apiList').replaceChildren()}else $('#apiCard').classList.add('hide');
+  if(mode==='page'){
+    W.lines=pageLines(doc);$('#pageCard').classList.remove('hide');
+    $('#pageMsg').textContent=W.lines.length<3?'Upozorenje: nema čitljivog teksta (JavaScript stranica?).':'Pronađeno '+W.lines.length+' stavki, npr.: '+W.lines.slice(0,3).map(x=>'„'+x.slice(0,60)+'“').join(' · ');
+    $('#condCard').classList.remove('hide');
+  }else{
+    if($('#live').checked&&W.raw){$('#fr').srcdoc=prepareLive(W.raw,W.url,'('+pickerCode.toString()+')()');$('#loadMsg').textContent='Živi prikaz: sačekaj nekoliko sekundi da se brojevi pojave, pa dugo pritisni vrednost.'}
+    else{
+    const d2=doc.cloneNode(true);
+    const b=d2.createElement('base');b.href=W.url;d2.head.prepend(b);
+    const sc=d2.createElement('script');sc.textContent='('+pickerCode.toString()+')()';d2.head.append(sc);
+    $('#fr').srcdoc='<!doctype html>'+d2.documentElement.outerHTML;}
+    $('#pickCard').classList.remove('hide');$('#selMsg').textContent='Ništa nije izabrano. Drži prst na vrednosti pola sekunde.';
+    if(!W.edit)$('#condCard').classList.add('hide');
+  }
+}
+async function loadUrl(u,fromNav){
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  try{new URL(u)}catch(e){$('#loadMsg').textContent='Neispravan link.';return}
+  if($('#mode').value==='json')return loadJsonUrl(u);
+  $('#jkBox').classList.add('hide');if(S.set.jinaKey)$('#jkIn').value=S.set.jinaKey;
+  $('#loadMsg').textContent='Učitavam (do 25 s)…';$('#bLoad').disabled=true;
+  try{
+    const raw=await getHtml(u,true,$('#rnd').checked&&!$('#live').checked);W.raw=raw;const doc=parseDoc(raw);cleanDoc(doc);
+    if(fromNav&&W.url)W.hist.push(W.url);
+    W.url=u;W.doc=doc;W.pick=null;$('#url').value=u;
+    $('#bBackNav').classList.toggle('hide',!W.hist.length);
+    if(!(txt(doc.body||doc.documentElement).length>=100)){$('#loadMsg').textContent='Upozorenje: stranica je skoro prazna. Uključi „renderuj“ iznad i pritisni Učitaj.'}
+    else if(!$('#live').checked)$('#loadMsg').textContent='Učitano: '+u.slice(0,70);
+    if(!$('#name').value||$('#name').value===W.autoName){W.autoName=(doc.title||new URL(u).hostname).replace(/[\s\-–|:]+$/,'').slice(0,50);$('#name').value=W.autoName}
+    afterLoad(doc);
+  }catch(e){$('#loadMsg').textContent='Greška: '+e.message;$('#jkBox').classList.toggle('hide',!($('#rnd').checked&&/Renderovanje|401|403/.test(e.message)))}
+  $('#bLoad').disabled=false;
+}
+$('#jkGo').onclick=()=>{const k=$('#jkIn').value.trim();if(!k)return;S.set.jinaKey=k;save();$('#jkBox').classList.add('hide');loadUrl($('#url').value.trim(),false)};
+$('#bLoad').onclick=()=>{const u=$('#url').value.trim();if(u){W.hist=[];loadUrl(u,false)}};
+$('#live').onchange=()=>{if($('#live').checked)$('#rnd').checked=false;const u=$('#url').value.trim();if(u&&W.doc){W.hist=[];loadUrl(u,false)}};
+$('#rnd').onchange=()=>{if($('#rnd').checked)$('#live').checked=false;const u=$('#url').value.trim();if(u&&W.doc){W.hist=[];loadUrl(u,false)}};
+async function loadJsonUrl(u){
+  $('#loadMsg').textContent='Učitavam podatke…';$('#bLoad').disabled=true;
+  try{
+    const t=await getHtml(u,true,false,'json'),o=JSON.parse(t.trim()),out=[];flat(o,'',out);
+    if(!out.length)throw new Error('Izvor nema vrednosti');
+    W.url=u;W.doc=null;W.pick=null;W.leaves=out;$('#url').value=u;
+    ['pickCard','pageCard','apiCard'].forEach(i=>$('#'+i).classList.add('hide'));$('#jsonCard').classList.remove('hide');
+    $('#jf').value='';drawJson();$('#jMsg').textContent='Ništa nije izabrano.';if(!W.edit)$('#condCard').classList.add('hide');
+    if(!$('#name').value||$('#name').value===W.autoName){W.autoName=new URL(u).hostname;$('#name').value=W.autoName}
+    $('#loadMsg').textContent='Učitano: '+out.length+' vrednosti.';
+  }catch(e){$('#loadMsg').textContent='Greška: '+e.message}
+  $('#bLoad').disabled=false;
+}
+function drawJson(){
+  const q=fold($('#jf').value),L=$('#jl');L.replaceChildren();
+  const rows=(W.leaves||[]).filter(x=>!q||fold(x.p+' '+x.v+' '+(x.c?x.c[1]:'')).includes(q)).slice(0,150);
+  for(const x of rows){
+    const b=el('button',null,(x.c?'['+x.c[1]+'] ':'')+x.p+'  =  '+x.v.slice(0,60));
+    b.style.cssText='display:block;width:100%;text-align:left;margin:4px 0;font-size:13px;overflow-wrap:anywhere';
+    b.onclick=()=>{W.pick={selector:x.p,text:x.v,label:'',lk:x.c?x.c[0]:'',lv:x.c?x.c[1]:'',attr:''};
+      const n=parseNum(x.v);$('#jMsg').textContent='Izabrano: '+x.p+' = „'+x.v.slice(0,60)+'“'+(x.c?' (red: '+x.c[0]+'='+x.c[1]+')':'');
+      $('#condCard').classList.remove('hide');const cur=$('#kind').value;
+      if(n!=null&&!needNum(cur))setKinds($('#mode').value,'le');else if(n==null&&needNum(cur))setKinds($('#mode').value,'change');
+      $('#condCard').scrollIntoView({behavior:'smooth'})};
+    L.append(b);
+  }
+  if(!rows.length)L.append(el('div','mut','Nema rezultata.'));
+}
+$('#jf').oninput=drawJson;
+$('#bSniff').onclick=async()=>{
+  if(!W.raw||!W.url){$('#apiMsg').textContent='Prvo učitaj stranicu.';return}
+  $('#bSniff').disabled=true;$('#apiList').replaceChildren();const say=t=>{$('#apiMsg').textContent=t};
+  try{const f=await sniff(W.raw,W.url,say);
+    say(f.length?'Pronađeno izvora: '+f.length+'. Dodirni onaj koji sadrži tvoje brojeve:':'Nije pronađen izvor podataka. Verovatno je sajt zaštićen ili podatke dobija na drugi način — probaj opciju „renderuj“ iznad.');
+    for(const x of f){const b=el('button',null,x.url.replace(/^https?:\/\//,'').slice(0,90)+'\n'+x.sample.slice(0,100));
+      b.style.cssText='display:block;width:100%;text-align:left;margin:6px 0;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere';
+      b.onclick=()=>{$('#mode').value='json';setKinds('json');loadJsonUrl(x.url)};$('#apiList').append(b)}
+  }catch(e){say('Greška: '+e.message)}
+  $('#bSniff').disabled=false;
+};
+let fullOn=false;function setFull(on){fullOn=on;$('#pickCard').classList.toggle('full',on);$('#bFull').textContent=on?'✕ Zatvori pun ekran':'⛶ Pun ekran';document.body.style.overflow=on?'hidden':'';if(on)$('#pickCard').scrollTop=0}
+$('#bFull').onclick=()=>setFull(!fullOn);
+$('#bBackNav').onclick=()=>{const u=W.hist.pop();if(u)loadUrl(u,false)};
+addEventListener('message',ev=>{
+  if(ev.source!==$('#fr').contentWindow||!ev.data)return;
+  if(ev.data.radarFetch){relay(ev);return}
+  if(typeof ev.data.radarNav==='string'){if(/^https?:\/\//i.test(ev.data.radarNav)&&ev.data.radarNav.split('#')[0]!==W.url.split('#')[0])loadUrl(ev.data.radarNav,true);return}
+  if(!ev.data.radarPick)return;
+  W.pick={selector:String(ev.data.selector),text:String(ev.data.text),label:String(ev.data.label||''),attr:String(ev.data.attr||'')};
+  const n=parseNum(W.pick.text);
+  $('#selMsg').textContent='Izabrano: „'+W.pick.text.slice(0,80)+'“'+(n!=null?' (broj '+n+')':'');
+  if(fullOn)setFull(false);
+  $('#condCard').classList.remove('hide');setTimeout(()=>$('#condCard').scrollIntoView({behavior:'smooth'}),50);
+  const cur=$('#kind').value;
+  if(n!=null&&!needNum(cur))setKinds('el','le');else if(n==null&&needNum(cur))setKinds('el','change');
+});
+function readForm(){
+  const mode=$('#mode').value;
+  const kind=$('#kind').value,val=$('#val').value.trim(),val2=$('#val2').value.trim(),f=FIELDS[kind]||[];
+  if(f.length>=1&&kind!=='newlines'&&!val)return{err:'Upiši: '+f[0]};
+  if(f.length>=2&&!val2)return{err:'Upiši: '+f[1]};
+  if(needNum(kind)&&kind!=='newmin'){if(parseNum(val)==null||(f.length>=2&&parseNum(val2)==null))return{err:'Vrednost mora biti broj.'}}
+  return{kind,val:f.length?val:'',val2:f.length>=2?val2:'',cat:$('#cat').value.trim().slice(0,40),own:$('#own').value.trim().slice(0,40),hdr:$('#hdr').value.trim(),name:$('#name').value.trim()||'Praćenje',iv:+$('#iv').value,rep:+$('#rep').value,tg:$('#oTg').checked,snd:$('#oSnd').checked,cloud:$('#oCloud').checked&&cloudReady()&&!($('#live').checked&&mode==='el'),ign:$('#ign').value.trim(),igd:$('#igd').checked,render:$('#rnd').checked,live:$('#live').checked&&mode!=='page'&&mode!=='json'};
+}
+function applyPick(m){const p=W.pick;m.selector=p.selector;m.label=p.label;m.last=p.text;m.attr=p.attr||'';m.lk=p.lk||'';m.lv=p.lv||''}
+function saveMon(asNew){
+  const f=readForm();if(f.err){alert(f.err);return}
+  const mode=$('#mode').value;let m=W.edit;const isNew=!m||asNew;
+  if(!m||asNew){
+    if(mode!=='page'&&!W.pick){alert('Prvo učitaj stranicu i dugo pritisni vrednost koju pratiš.');return}
+    if(mode==='page'&&!W.lines){alert('Prvo učitaj stranicu.');return}
+    m=Object.assign({id:Date.now()+Math.random().toString(36).slice(2,6),mode,on:true,hit:false,armed:true,t:0,hist:[],created:Date.now()},
+      asNew&&W.edit?{url:W.edit.url,selector:W.edit.selector,label:W.edit.label,attr:W.edit.attr,lk:W.edit.lk,lv:W.edit.lv,render:W.edit.render,last:W.edit.last,seen:W.edit.seen&&W.edit.seen.slice(),sig:W.edit.sig}:{});
+    if(!(asNew&&W.edit&&!W.pick&&!W.lines))m.url=W.url||m.url;
+    if(W.pick)applyPick(m);
+    if(mode==='page'&&W.lines){m.seen=W.lines.map(fold);m.sig=m.seen.slice().sort().join('|');m.last=W.lines.length+' stavki'}
+    S.mons.push(m);
+  }else if(W.pick){applyPick(m);m.hist=[];m.err=null;m.fails=0;if(W.url)m.url=W.url}
+  else if(W.lines&&W.url&&W.url!==m.url){m.url=W.url;m.seen=W.lines.map(fold);m.sig=m.seen.slice().sort().join('|')}
+  Object.assign(m,f);
+  if(isNew&&mode==='page'&&W.doc){const L2=pageLines(W.doc,m);m.seen=L2.map(fold);m.sig=m.seen.slice().sort().join('|');m.last=L2.length+' stavki'}
+  if(!m.url){alert('Nema linka.');return}
+  m.mode=mode;
+  if(m.mode!=='page'&&m.last!=null){const r=evalVal(m,m.last,null);m.hit=!!r.hit;m.armed=!r.hit}
+  else{m.hit=false;m.armed=true}
+  const verify=isNew||!!W.pick;
+  save();show('vHome');render();askPerm();wake();
+  if(m.cloud&&cloudReady()){if(verify)cloudActivate(m);else cloudSync().then(()=>cloudRunIds([m.id]))}
+  else{cloudSync();if(!asNew&&W.edit)check(m)}
+}
+$('#bTc').onclick=()=>{const f=readForm(),T=$('#tcMsg');if(f.err){T.textContent=f.err;return}
+  const mode=$('#mode').value,m=Object.assign({},W.edit||{},f,{mode});let v=W.pick?W.pick.text:(W.edit&&W.edit.last);
+  if(mode==='page'){const L=W.doc?pageLines(W.doc,m):(W.lines||[]);if(f.kind==='newlines'||f.kind==='change'){T.textContent='Ovaj uslov javlja samo buduće promene. Stavki sada (posle filtera): '+L.length;return}v=L.join(' \n ')}
+  if(v==null){T.textContent='Prvo izaberi vrednost.';return}
+  const r=evalVal(m,v,null);T.textContent=r.err?'⚠️ '+r.err:r.hit?'✅ Uslov JE ispunjen za trenutnu vrednost — stiglo bi obaveštenje.':'❌ Uslov trenutno nije ispunjen („'+String(v).slice(0,40)+'“).'};
+$('#bSave').onclick=()=>saveMon(false);
+$('#bDup').onclick=()=>saveMon(true);
+
+/* ---------- UI: podešavanja ---------- */
+function fillSet(){const s=S.set;
+  $('#tgT').value=s.tgT;$('#tgC').value=s.tgC;$('#pxHost').value=(s.px||'').replace(/\/p?\?k=.*$/,'')||(SELF&&/\.(workers|pages)\.dev$/.test(location.hostname)?SELF:'');$('#cfAcc').value=s.cfAcc||'';$('#cfKeyIn').value=pxKey();$('#jinaKey').value=s.jinaKey||'';$('#cfTok').value=s.cfTok||'';$('#cmd').checked=!!s.cmd;$('#dgOn').checked=!!s.dgOn;$('#dgAt').value=s.dgAt;
+  $('#qOn').checked=!!s.qOn;$('#qFrom').value=s.qFrom;$('#qTo').value=s.qTo;$('#sndOn').checked=!!s.sndOn;$('#wake').checked=!!s.wake;$('#defIv').value=String(s.defIv);}
+function readSet(){const s=S.set;
+  s.tgT=$('#tgT').value.trim().replace(/^bot/i,'');s.tgC=cleanChat($('#tgC').value)||'';s.jinaKey=$('#jinaKey').value.trim();s.cfAcc=$('#cfAcc').value.trim();s.cfTok=$('#cfTok').value.trim();const kk=$('#cfKeyIn').value.trim().replace(/[^\w-]/g,'');if(kk)s.pxKey=kk;const ph=$('#pxHost').value.trim().replace(/\/+$/,'');if(ph&&!/^https:\/\//.test(ph)){setMsg('Adresa workera mora početi sa https://');}
+  s.px=ph&&/^https:\/\//.test(ph)?ph+'/p?k='+pxKey()+'&u={url}':'';s.cmd=$('#cmd').checked;s.dgOn=$('#dgOn').checked;s.dgAt=$('#dgAt').value||'08:00';
+  s.qOn=$('#qOn').checked;s.qFrom=$('#qFrom').value||'23:00';s.qTo=$('#qTo').value||'07:00';s.sndOn=$('#sndOn').checked;s.wake=$('#wake').checked;s.defIv=+$('#defIv').value||5;save()}
+const setMsg=t=>{$('#setMsg').textContent=t};
+function pxKey(){if(!S.set.pxKey){const a=new Uint8Array(12);crypto.getRandomValues(a);S.set.pxKey=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}return S.set.pxKey}
+function workerCode(){const c=x=>(x||'').replace(/[^\w-]/g,'');return $('#wsrc').textContent.trim().replace('__KEY__',()=>pxKey()).replace('__ACC__',()=>c(S.set.cfAcc)).replace('__TOK__',()=>c(S.set.cfTok))}
+$('#bPxCode').onclick=async()=>{readSet();const c=workerCode(),ta=$('#pxCode');ta.value=c;ta.classList.remove('hide');
+  try{await navigator.clipboard.writeText(c);setMsg('✅ Kod kopiran. Nalepi ga u Cloudflare (Edit code), pa Deploy.')}
+  catch(e){ta.focus();ta.select();setMsg('Kod je prikazan ispod — označi sve, kopiraj i nalepi u Cloudflare.')}};
+$('#bPxTest').onclick=async()=>{readSet();if(!S.set.px){setMsg('Upiši adresu workera.');return}
+  try{const h=await tfetch(S.set.px.replace('{url}',encodeURIComponent('https://example.com/')),15000);
+    setMsg(/example/i.test(h)?'✅ Proxy radi.':'⚠️ Proxy odgovara, ali odgovor nije očekivan (da li je u Workeru nalepljen tačan kod?)')}
+  catch(e){setMsg('❌ Proxy ne radi: '+e.message+'. Proveri adresu i da li je kod nalepljen i Deploy-ovan.')}};
+$('#bSet').onclick=async()=>{fillSet();setMsg('');showBot(null);show('vSet');if(S.set.tgT&&!cleanChat(S.set.tgC)){const fc=await findChat(S.set.tgT);if(fc.ok){$('#tgC').value=fc.id;setMsg('Automatski pronađen chat ('+fc.name+'). Pritisni Test, pa Sačuvaj.')}}};
+$('#bBack').onclick=()=>{goBack();render()};
+function tgFields(){const t=$('#tgT').value.trim().replace(/^bot/i,''),raw=$('#tgC').value.trim();return{t,raw,c:cleanChat(raw)}}
+function showBot(u){const a=$('#botLink');if(u){a.href='https://t.me/'+u;a.textContent='Otvori @'+u+' u Telegramu ↗';a.classList.remove('hide')}else a.classList.add('hide')}
+let waiting=false;
+async function waitStart(t,u){if(waiting)return false;waiting=true;
+  try{for(let i=0;i<20;i++){setMsg('✅ Token važi. Otvori @'+u+' u Telegramu i pritisni START… čekam ('+(60-i*3)+' s)');await new Promise(r=>setTimeout(r,3000));
+    const fc=await findChat(t);if(fc.ok){$('#tgC').value=fc.id;setMsg('✅ Povezano sa chatom „'+fc.name+'“ ('+fc.id+'). Pritisni Test, pa Sačuvaj.');return true}}
+    setMsg('Nije stigla nijedna poruka. Pošalji /start botu, pa pritisni „Pronađi chat“.');return false}
+  finally{waiting=false}}
+async function connectTg(auto){
+  const f=tgFields();if(!f.t){setMsg('Upiši token koji si dobio od @BotFather.');return false}
+  const me=await tgCall('getMe',null,'',f.t);
+  if(!me.ok){setMsg('❌ Token nije ispravan ('+me.err+'). Kopiraj ga ponovo iz BotFather poruke, ceo, u obliku 123456:ABC…');return false}
+  showBot(me.res.username);
+  if(f.c)return true;
+  const fc=await findChat(f.t);
+  if(fc.ok){$('#tgC').value=fc.id;setMsg('✅ Bot @'+me.res.username+' je povezan sa chatom „'+fc.name+'“ ('+fc.id+'). Pritisni Test, pa Sačuvaj.');return true}
+  setMsg('✅ Token važi (@'+me.res.username+'). '+(f.raw?'Chat ID „'+f.raw.slice(0,40)+'“ nije broj — obriši ga. ':'')+fc.err);
+  if(!f.raw&&!auto)return waitStart(f.t,me.res.username);return false;
+}
+$('#tgT').onchange=()=>connectTg(false);
+$('#bSS').onclick=async()=>{
+  const f=tgFields();if(f.raw&&!f.c){$('#tgC').value='';}
+  if(f.t&&!tgFields().c){await connectTg(true)}
+  readSet();askPerm();wake();cloudSync();
+  setMsg(($('#setMsg').textContent&&/povezan|Chat ID|Bot još/.test($('#setMsg').textContent)?$('#setMsg').textContent+' ':'')+'Sačuvano.');
+};
+$('#bDiag').onclick=async()=>{readSet();const out=[],say=()=>setMsg(out.join('\n'));$('#setMsg').style.whiteSpace='pre-line';
+  out.push('Okruženje: '+location.protocol+' · '+(window.top!==window?'UGRAĐENO (ograničeno)':'samostalna stranica')+' · pamćenje: '+(()=>{try{localStorage.setItem('_t','1');return'OK'}catch(e){return'BLOKIRANO'}})());say();
+  const tg=await tgCall('getMe');out.push('Telegram: '+(tg.ok?'✅ @'+tg.res.username:'❌ '+tg.err));say();
+  for(const [n,u,j,hd] of sources('https://example.com/')){try{const h=await tfetch(u,8000,j,hd);out.push((/example/i.test(h)?'✅ ':'⚠️ ')+n)}catch(e){out.push('❌ '+n+': '+e.message)}say()}
+  out.push('Ako su svi izvori ❌, sajtovi se ne mogu čitati bez sopstvenog Cloudflare proxy-ja (podešavanje iznad) — on rešava sve.');say()};
+$('#bGetMe').onclick=async()=>{await connectTg(false)};
+$('#bFind').onclick=async()=>{
+  const f=tgFields();if(!f.t){setMsg('Prvo upiši token.');return}
+  const fc=await findChat(f.t);
+  if(fc.ok){$('#tgC').value=fc.id;setMsg('✅ Nađen chat: '+fc.name+' ('+fc.id+'). Pritisni Test, pa Sačuvaj.')}else setMsg('❌ '+fc.err);
+};
+$('#bTest').onclick=async()=>{
+  readSet();askPerm();
+  const f=tgFields();
+  if(!f.t){setMsg('Telegram nije podešen — probano samo zvuk/notifikacija.')}
+  else if(!f.c){if(await connectTg(false)){readSet()}}
+  if(S.set.tgT&&cleanChat(S.set.tgC)){
+    const r=await tgSend('✅ Web Radar: test obaveštenja radi.\nObaveštenja o praćenjima stizaće ovde.');
+    setMsg(r.ok?'✅ Poruka je poslata na Telegram. Proveri telefon.':'❌ Telegram je odbio poruku: '+r.err+(/chat not found|bot was blocked/i.test(r.err)?' — otvori bota u Telegramu i pritisni Start, pa „Pronađi chat“.':''));
+  }
+  beep();try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}
+};
+$('#bExp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='web-radar.json';a.click()};
+$('#bImp').onclick=()=>$('#fImp').click();
+$('#fImp').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());if(!Array.isArray(o.mons))throw 0;o.set=Object.assign({},DEF,o.set||{});S=o;save();render();fillSet();cloudSync();setMsg('Uvezeno.')}catch(x){setMsg('Neispravan fajl.')}};
+
+function tpl(mode,kind,val,help){resetWiz();$('#mode').value=mode;setKinds(mode,kind);$('#val').value=val||'';kindUI();$('#loadMsg').textContent=help;show('vWiz');$('#url').focus()}
+(()=>{const e=$('#empty'),r=el('div','row');r.style.marginTop='10px';
+ [['💶 Kurs ispod praga','el','le','','Nalepi link, učitaj, dugo pritisni broj i upiši prag.'],['🛒 Pad cene proizvoda','el','drop_pct','10','Dugo pritisni cenu; javlja kad padne 10% od najviše.'],['📦 Ponovo na stanju','el','missing','rasprodato, nema na stanju, out of stock','Dugo pritisni tekst o dostupnosti; javlja kad nestane „rasprodato“.'],['📰 Novi konkursi/oglasi','page','newlines','','Nalepi link liste; javlja samo nove stavke.']]
+ .forEach(([t,m,k,v,h])=>{const b=el('button',null,t);b.onclick=()=>tpl(m,k,v,h);r.append(b)});e.append(r)})();
+
+/* ---------- Cloudflare ---------- */
+const cfBase=()=>S.set.px?S.set.px.replace(/\/p?\?k=.*$/,''):'';
+const cloudReady=()=>!!(S.set.cloud&&cfBase());
+async function cf(path,body,ms){
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),ms||25000);
+  try{
+    const r=await fetch(cfBase()+path+(path.includes('?')?'&':'?')+'k='+pxKey(),{signal:ac.signal,cache:'no-store',...(body?{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body)}:{})});
+    const j=await r.json().catch(()=>null);
+    if(!j)throw new Error(r.status===403?'ključ ne odgovara (ponovo kopiraj kod za Worker)':'HTTP '+r.status);
+    if(!r.ok||j.ok===false)throw new Error(j.err||'HTTP '+r.status);return j;
+  }catch(e){throw new Error(e.name==='AbortError'?'istek vremena':e.message==='Failed to fetch'?'Cloudflare nedostupan (proveri adresu workera)':e.message)}
+  finally{clearTimeout(t)}
+}
+const CFGK=['id','name','mode','url','selector','label','attr','lk','lv','kind','val','val2','iv','rep','tg','render','on','ign','igd','cloud','created','cfgT','cat','own','src','hdr'];
+const cfgOf=m=>{const o={};CFGK.forEach(k=>o[k]=m[k]);return o};
+const hs=x=>{let h=5381;for(let i=0;i<x.length;i++)h=((h<<5)+h+x.charCodeAt(i))|0;return String(h)};
+function cloudSet(){const s=S.set;return{tgT:s.tgT,tgC:s.tgC,cmd:s.cmd,qOn:s.qOn,qFrom:s.qFrom,qTo:s.qTo,dgOn:s.dgOn,dgAt:s.dgAt,jinaKey:s.jinaKey||'',muteUntil:s.muteUntil||0,muT:s.muT||0,tz:Intl.DateTimeFormat().resolvedOptions().timeZone}}
+const cloudHash=()=>hs(JSON.stringify([S.mons.filter(m=>m.cloud).map(cfgOf),cloudSet()]));
+function cloudPayload(){
+  return{h:cloudHash(),set:cloudSet(),mons:S.mons.filter(m=>m.cloud).map(m=>{const o=cfgOf(m);if(!m.cloudSeen){o.last=m.last;o.hist=m.hist;o.chg=m.chg;o.armed=m.armed;o.hit=m.hit}return o})};
+}
+let csT=null;
+function cloudSync(now){
+  if(!cloudReady())return Promise.resolve();
+  clearTimeout(csT);
+  return new Promise(res=>{csT=setTimeout(async()=>{
+    cloudSync.last=Date.now();
+    try{await cf('/sync',cloudPayload());S.mons.forEach(m=>{if(m.cloud)m.cloudSeen=true});S.set.cloudErr='';save()}
+    catch(e){S.set.cloudErr=e.message;save()}
+    render();res();
+  },now?0:700)});
+}
+async function cloudPull(){
+  if(!cloudReady()||cloudPull.b)return;cloudPull.b=1;
+  try{
+    const first=!S.set.cloudSince,j=await cf('/state?since='+(S.set.cloudSince||0),null,15000);
+    for(const r of j.mons||[]){
+      const m=S.mons.find(x=>x.id===r.id);if(!m||!m.cloud)continue;
+      if(r.cfg&&r.cfgT>(m.cfgT||0)){Object.assign(m,r.cfg);m.cfgT=r.cfgT}delete r.cfg;delete r.cfgT;
+      const fresh=!first&&r.hit&&r.alertT&&r.alertT>(m.alertT||0)&&Date.now()-r.alertT<180000;
+      Object.assign(m,r);m.cloudSeen=true;
+      if(fresh&&m.snd!==false)notify('🔔 '+m.name,String(m.last),{tg:false});
+    }
+    for(const d of j.del||[]){const i=S.mons.findIndex(x=>x.id===d);if(i>-1){S.mons.splice(i,1);toast('🗑 Uklonjeno preko Telegrama')}}
+    for(const r of j.imp||[]){if(S.mons.some(x=>x.id===r.id))continue;S.mons.push(Object.assign({cloud:true,cloudSeen:true,snd:true},r));toast('➕ Dodato preko Telegrama: '+r.name)}
+    if(j.mu&&j.mu.t>(S.set.muT||0)){S.set.muteUntil=j.mu.u;S.set.muT=j.mu.t}
+    S.set.cloudSince=j.now;S.set.cloudErr=j.tgErr?'Telegram: '+j.tgErr:'';
+    if(j.h!==cloudHash()&&Date.now()-(cloudSync.last||0)>15000)cloudSync(true);
+    save();render();
+  }catch(e){S.set.cloudErr=e.message;render()}finally{cloudPull.b=0}
+}
+function cloudTick(){if(cloudReady()&&Date.now()-(cloudTick.t||0)>30000){cloudTick.t=Date.now();cloudPull()}}
+async function cloudRunIds(ids){
+  const k='cf'+ids.join();if(busy.has(k))return;busy.add(k);
+  try{await cf('/run',{ids},60000);S.set.cloudSince=0;busy.delete(k);await cloudPull()}
+  catch(e){S.set.cloudErr=e.message;for(const id of ids){const m=S.mons.find(x=>x.id===id);if(m)m.err='Cloudflare: '+e.message}save();render()}
+  finally{busy.delete(k)}
+}
+const sameVal=(a,b)=>String(a)===String(b)||(parseNum(a)!=null&&parseNum(a)===parseNum(b));
+async function cloudActivate(m){
+  try{
+    const t=await cf('/test',{mon:cfgOf(m)},40000);
+    if(m.mode!=='page'&&m.last!=null&&!sameVal(t.val,m.last)&&!confirm('Cloudflare na sajtu vidi „'+String(t.val).slice(0,60)+'“, a ti si izabrao „'+String(m.last).slice(0,60)+'“. Sajt serveru možda izgleda drugačije.\nOK = ipak koristi Cloudflare. Otkaži = proveravaj u aplikaciji.')){m.cloud=false;save();render();cloudSync();return}
+  }catch(e){alert('Cloudflare ne može da pročita ovaj sajt ('+e.message+'). Proveravaću ga u aplikaciji.');m.cloud=false;save();render();cloudSync();check(m);return}
+  await cloudSync(true);if(S.set.cloudErr)return;await cloudRunIds([m.id]);
+}
+$('#bCloud').onclick=async()=>{
+  readSet();if(!S.set.px){setMsg('Upiši adresu workera (https://…workers.dev) i probaj ponovo.');return}
+  if(!S.set.tgT||!cleanChat(S.set.tgC)){setMsg('Prvo poveži Telegram (token + Chat ID) i sačuvaj.');return}
+  setMsg('Proveravam Cloudflare…');
+  try{
+    const h=await cf('/health');
+    if(!h.kv){setMsg('❌ Worker radi, ali KV nije povezan. Dodaj KV vezivanje sa imenom RADAR (korak 3), pa pokušaj ponovo.');return}
+    S.set.cloud=true;S.set.cloudSince=0;S.mons.forEach(m=>{if(m.cloud===undefined)m.cloud=!(m.live&&m.mode==='el');m.cloudSeen=false});save();
+    await cloudSync(true);if(S.set.cloudErr)throw new Error(S.set.cloudErr);
+    await cf('/setup',{});await cloudPull();render();
+    setMsg('✅ Cloudflare je povezan, praćenja na Cloudflare-u: '+S.mons.filter(m=>m.cloud).length+'. Telegram bot je osvežen (komande, dugmad, tastatura). Bez Cron Triggera (korak 4) nema automatskih provera.'+(h.run?'':' Do sada nijedna provera nije izvršena.'));
+  }catch(e){S.set.cloud=false;save();setMsg('❌ '+e.message)}
+};
+
+setKinds('el');history.replaceState({n:0},'');applyLook();render();paint();wake();cloudPull();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+try{if(/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+if(window.top!==window){$('#warn').textContent='⚠️ Stranica je otvorena u ograničenom/ugrađenom prikazu — mrežni zahtevi (Telegram, sajtovi) su blokirani. Preuzmi fajl i otvori ga direktno u Chrome-u.'}
+</script>
+</body>
+</html>

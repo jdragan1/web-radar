@@ -1,0 +1,22 @@
+name = "web-radar"
+main = "worker.js"
+compatibility_date = "2025-09-01"
+# Dashboard promenljive/tajne se ne brišu pri svakom deploy-u:
+keep_vars = true
+
+[assets]
+directory = "./public"
+
+# KV baza (stanje praćenja). Wrangler je sam pravi pri prvom deploy-u.
+# Ako javi grešku, vidi README.md (odeljak "KV greška").
+[[kv_namespaces]]
+binding = "RADAR"
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
+
+# TAJNE (KEY, opciono ACC i TOK) se NE upisuju ovde — postavljaju se kao
+# "Secret" u Cloudflare-u (vidi README.md). Ovaj fajl ide na GitHub.

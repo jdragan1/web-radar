@@ -1,0 +1,17 @@
+{
+  "name": "web-radar",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Web Radar — praćenje sajtova 24/7 na Cloudflare Workers + Telegram",
+  "scripts": {
+    "sync": "node scripts/sync-worker.mjs",
+    "check": "node --check worker.js && node scripts/sync-worker.mjs --check && node test/worker.test.mjs",
+    "dev": "wrangler dev --local --test-scheduled",
+    "deploy": "npm run sync && wrangler deploy",
+    "test": "node test/worker.test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  },
+  "type": "module"
+}
