@@ -11,11 +11,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unpack zip
         run: |
-          if [ -f web-radar-update.zip ]; then
-            mkdir /tmp/pk
-            unzip -q web-radar-update.zip -d /tmp/pk
+          Z=$(ls web-radar*.zip 2>/dev/null | head -n1 || true)
+          if [ -n "$Z" ]; then
+            rm -rf /tmp/pk && mkdir /tmp/pk
+            unzip -q "$Z" -d /tmp/pk
             cp -a /tmp/pk/web-radar-update/. ./
-            git rm -q web-radar-update.zip
+            git rm -q "$Z"
             git config user.name "github-actions"
             git config user.email "actions@github.com"
             git add -A
