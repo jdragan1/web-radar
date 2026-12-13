@@ -1,8 +1,40 @@
 // Web Radar — Cloudflare Worker: provere 24/7 + Telegram komande + proxy.
 // Potrebno: KV vezivanje sa imenom RADAR i Cron Trigger "* * * * *".
 let KEY="__KEY__",ACC="__ACC__",TOK="__TOK__";
-let SUB=0,LIM=44;/* Besplatni plan: najviše 50 spoljnih zahteva (fetch + KV) po pokretanju; Workers Paid: postavi SUBLIM=900 */
-const cfg=env=>{SUB=0;if(env.KEY)KEY=String(env.KEY);if(env.ACC)ACC=String(env.ACC);if(env.TOK)TOK=String(env.TOK);LIM=+env.SUBLIM>0?+env.SUBLIM:44};
+let PROXY=null,SUB=0,LIM=44;/* Besplatni plan: najviše 50 spoljnih zahteva (fetch + KV) po pokretanju; Workers Paid: postavi SUBLIM=900 */
+const cfg=env=>{SUB=0;if(env.KEY)KEY=String(env.KEY);if(env.ACC)ACC=String(env.ACC);if(env.TOK)TOK=String(env.TOK);LIM=+env.SUBLIM>0?+env.SUBLIM:44;PROXY=parseProxy(env.SR_PROXY)};
+/* Srpski proxy (opciono, tajna SR_PROXY=http://korisnik:lozinka@host:port): sajtovi označeni sa 🇷🇸 čitaju se kroz njega (HTTP CONNECT preko TCP soketa) */
+const parseProxy=v=>{if(!v||/^__[A-Z]+__$/.test(String(v)))return null;try{const u=new URL(String(v));if(!/^https?:$/.test(u.protocol))return null;return{host:u.hostname,port:+u.port||8080,auth:u.username?btoa(decodeURIComponent(u.username)+':'+decodeURIComponent(u.password)):''}}catch(e){return null}};
+const cat=a=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);let i=0;for(const x of a){o.set(x,i);i+=x.length}return o};
+async function readHead(rd){let buf=new Uint8Array(0);const dec=new TextDecoder();
+  for(;;){const {value,done}=await rd.read();if(value)buf=cat([buf,value]);
+    const t=dec.decode(buf.subarray(0,Math.min(buf.length,16384))),i=t.indexOf('\r\n\r\n');
+    if(i>=0){const hl=new TextEncoder().encode(t.slice(0,i+4)).length;return{head:t.slice(0,i),rest:buf.subarray(hl)}}
+    if(done||buf.length>16384)throw new Error('proxy: neispravan odgovor')}}
+function dechunk(b){const out=[],dec=new TextDecoder();let i=0;while(i<b.length){let j=i;while(j<b.length-1&&!(b[j]===13&&b[j+1]===10))j++;const n=parseInt(dec.decode(b.subarray(i,j)).split(';')[0],16);if(!n)break;i=j+2;out.push(b.subarray(i,i+n));i+=n+2}return cat(out)}
+async function proxyFetch(url,hd,depth){
+  depth=depth||0;const {connect}=globalThis.__SOCK||await import('cloudflare:sockets');
+  const u=new URL(url),tls=u.protocol==='https:',port=+u.port||(tls?443:80),enc=new TextEncoder();SUB++;
+  const sock=connect({hostname:PROXY.host,port:PROXY.port},{secureTransport:tls?'starttls':'off'});let s=sock;
+  try{
+    let w=s.writable.getWriter(),rd=s.readable.getReader();
+    await w.write(enc.encode('CONNECT '+u.hostname+':'+port+' HTTP/1.1\r\nHost: '+u.hostname+':'+port+'\r\n'+(PROXY.auth?'Proxy-Authorization: Basic '+PROXY.auth+'\r\n':'')+'\r\n'));
+    const c=await readHead(rd);if(!/^HTTP\/1\.[01] 200/.test(c.head))throw new Error('proxy odbija vezu ('+c.head.split('\r\n')[0].slice(0,60)+')');
+    if(tls){w.releaseLock();rd.releaseLock();s=sock.startTls({expectedServerHostname:u.hostname});w=s.writable.getWriter();rd=s.readable.getReader()}
+    const extra=Object.entries(hd||{}).filter(([k])=>!/^(host|connection|accept-encoding|content-length)$/i.test(k)).map(([k,v])=>k+': '+v+'\r\n').join('');
+    await w.write(enc.encode('GET '+(u.pathname||'/')+u.search+' HTTP/1.1\r\nHost: '+u.host+'\r\n'+extra+'Accept-Encoding: identity\r\nConnection: close\r\n\r\n'));
+    const h=await readHead(rd),lines=h.head.split('\r\n'),st=+(lines[0].match(/ (\d{3})/)||[])[1],H={};
+    for(const l of lines.slice(1)){const k=l.indexOf(':');if(k>0)H[l.slice(0,k).trim().toLowerCase()]=l.slice(k+1).trim()}
+    if([301,302,303,307,308].includes(st)&&H.location&&depth<4){try{sock.close()}catch(e){}return await proxyFetch(new URL(H.location,url).href,hd,depth+1)}
+    const parts=[h.rest];let n=h.rest.length;
+    for(;;){const {value,done}=await rd.read();if(value){parts.push(value);n+=value.length}if(done||n>4e6)break}
+    let body=cat(parts);if(/chunked/i.test(H['transfer-encoding']||''))body=dechunk(body);
+    if(st<200||st>=300)throw new Error('HTTP '+st);
+    let cs='utf-8';const m=(H['content-type']||'').match(/charset=([\w-]+)/i);if(m)cs=m[1];
+    let tx;try{tx=new TextDecoder(cs).decode(body)}catch(e){tx=new TextDecoder().decode(body)}
+    if(tx.length<6000&&BLOCK.test(tx))throw new Error('Sajt traži proveru (captcha/zaštita)');
+    return tx;
+  }finally{try{sock.close()}catch(e){}try{s.close()}catch(e){}}}
 const isPh=v=>!v||/^__[A-Z]+__$/.test(String(v));
 const canRender=()=>!isPh(ACC)&&!isPh(TOK);
 /* fetch za sajtove: broji zahteve i staje pre limita (provera se tada samo preskoči, nije greška) */
@@ -10,8 +42,8 @@ const F=(u,o)=>{if(SUB>=LIM){const e=new Error('limit zahteva');e.skipSub=true;t
 const timed=(p,ms)=>{let t;return Promise.race([p,new Promise((_,rj)=>{t=setTimeout(()=>rj(new Error('Provera traje predugo')),ms)})]).finally(()=>clearTimeout(t))};
 const CORS={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,POST,OPTIONS"};
 const UA="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36";
-const RT=["last","hit","armed","alertT","hist","chg","seen","sig","news","err","fails","n","nf","t","log","okT","errT","errAlert"];
-const CFG=["id","name","mode","url","selector","label","attr","lk","lv","kind","val","val2","iv","rep","tg","render","on","ign","igd","cloud","created","cfgT","cat","own","src","hdr"];
+const RT=["last","hit","armed","alertT","hist","chg","seen","sig","news","err","fails","n","nf","t","log","okT","errT","errAlert","stale","vOK"];
+const CFG=["id","name","mode","url","selector","label","attr","lk","lv","kind","val","val2","iv","rep","tg","render","on","ign","igd","cloud","created","cfgT","cat","own","src","hdr","relay"];
 const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{...CORS,"content-type":"application/json"}});
 
 /* ---------- parsing (isto kao u aplikaciji) ---------- */
@@ -129,14 +161,18 @@ async function rendered(url,S){
   }
   const jk=(S&&S.set&&S.set.jinaKey)||'',h={'x-respond-with':'html','x-return-format':'html','x-no-cache':'true'};
   if(jk){h.authorization='Bearer '+jk;h['x-engine']='browser'}
-  const r=await F('https://r.jina.ai/'+url,{headers:h});if(!r.ok)throw new Error('render HTTP '+r.status);return(await r.text()).slice(0,4e6)}
+  let r;for(let i=0;i<3;i++){r=await F('https://r.jina.ai/'+url,{headers:h});if(r.status!==429)break;if(i<2)await new Promise(x=>setTimeout(x,4000*(i+1)))} /* 429 = prebrz tempo: sačekaj i probaj ponovo */
+  if(!r.ok)throw new Error('render HTTP '+r.status+(r.status===429?' (besplatni render je preopterećen — dodaj besplatan Jina ključ u podešavanjima)':''));return(await r.text()).slice(0,4e6)}
 async function getText(m,S){
+  if(m._pe)throw new Error(String(m._pe));
+  if(m._p!==undefined)return String(m._p).slice(0,4e6); /* sadržaj poslat sa uređaja u Srbiji (relay) */
   if(!okTarget(m.url))throw new Error('Adresa nije dozvoljena');
+  if(m.relay===true&&PROXY){try{return await timed(proxyFetch(m.url,hdrs(m,UAS[0])),30000)}catch(e){throw new Error('Srpski proxy: '+e.message)}}
   if(m.render&&m.mode!=='json')return await rendered(m.url,S);
   try{return await direct(m)}
   catch(e){
     if(e.skipSub)throw e;
-    if(/captcha|zaštit|HTTP (401|403|429|503)/.test(e.message)){try{return await rendered(m.url,S)}catch(e2){if(e2.skipSub)throw e2;throw new Error(e.message+' — ni render nije uspeo ('+e2.message+')')}}
+    if(/captcha|zaštit|Veza sa sajtom|ne odgovara|HTTP (401|403|429|451|503)/.test(e.message)){try{return await rendered(m.url,S)}catch(e2){if(e2.skipSub)throw e2;throw new Error(e.message+' — ni render nije uspeo ('+e2.message+')')}}
     throw e}
 }
 const variants=s=>[...new Set([s,s.replace(/>tbody:nth-child\(\d+\)/g,''),s.replace(/^body>/,''),s.replace(/>tbody:nth-child\(\d+\)/g,'').replace(/^body>/,'')])];
@@ -226,7 +262,7 @@ function infoHtml(m,S){
   if(m.mode==='page'&&m.news&&m.news.length)t+='🆕 Poslednje stavke:\n'+m.news.slice(0,5).map(x=>'• '+esc(x.x.slice(0,100))).join('\n')+'\n';
   t+='🧪 Provera: '+(m.n||0)+' ukupno'+(up!=null?' · uspešnost '+fmt(up)+'%':'')+(m.nf?' · neuspešnih '+m.nf:'')+'\n';
   if(m.cat||m.own)t+='🗂 '+(m.cat?'📁 '+esc(m.cat):'')+(m.own?' · 👤 '+esc(m.own):'')+'\n';
-  t+='⏱ Interval '+m.iv+' min · '+({el:'element',json:'JSON',page:'cela stranica'}[m.mode]||m.mode)+(m.render?' · render':'')+'\n';
+  t+='⏱ Interval '+m.iv+' min · '+({el:'element',json:'JSON',page:'cela stranica'}[m.mode]||m.mode)+(m.render?' · render':'')+(m.relay?' · 🇷🇸 relay':'')+'\n';
   if(m.okT)t+='✔️ Poslednja uspešna: pre '+ago(m.okT)+'\n';
   if(m.created)t+='🗓 Praćeno od '+tmf(m.created,tz)+'\n';
   return t+link(m)}
@@ -257,14 +293,30 @@ async function tgLong(S,text,silent,markup){
   let ok=true;for(let i=0;i<parts.length;i++)ok=(await tg(S,parts[i],silent,i===parts.length-1?markup:undefined))&&ok;return ok}
 /* Poruke se najpre stavljaju u red (S.q) i šalju TEK POSLE uspešnog upisa stanja:
    ako upis ne uspe (npr. KV kvota), alarm se ne šalje u krug svakog minuta. */
-async function notify(S,m,html,markup,silent){
-  if(m.tg===false||muted(S))return;(S.q=S.q||[]).push({text:html,silent:!!silent||quiet(S.set),markup})}
+async function notify(S,m,html,markup,silent,ty){
+  if(m.tg===false||muted(S))return;(S.q=S.q||[]).push({text:html,silent:!!silent||quiet(S.set),markup,ty:ty||'info'});const al=S.al=S.al||[];al.push({i:Date.now()+'-'+al.length,t:Date.now(),ty:ty||'info',n:m.name||'Web Radar',b:plain(html).slice(0,300),m:m.id});while(al.length>30)al.shift()}
+/* ---------- dodatni kanali (opciono): ntfy push + WhatsApp (CallMeBot) ---------- */
+const hasTg=s=>!!(s.tgT&&s.tgC);
+const xOn=s=>!!((s.ntOn&&s.ntTopic)||(s.waOn&&s.waPhone&&s.waKey));
+const plain=h=>String(h||'').replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').trim();
+function xWant(s,ty){return ty==='hit'||(ty==='dg'?!!s.xDg:s.xMode==='all')}
+async function xSend(S,text,silent){
+  const s=S.set,t=plain(text);let ok=true,err='';
+  if(s.ntOn&&s.ntTopic){try{SUB++;
+    const srv=/^https:\/\/[\w.-]+(:\d+)?$/.test(s.ntSrv||'')?s.ntSrv:'https://ntfy.sh';
+    const r=await fetch(srv+'/'+encodeURIComponent(s.ntTopic),{method:'POST',body:t.slice(0,3800),headers:{Title:'Web Radar',Priority:silent?'2':'4',Tags:'satellite'}});
+    if(!r.ok){ok=false;err='ntfy '+r.status}}catch(e){ok=false;err='ntfy '+e.message}}
+  if(s.waOn&&s.waPhone&&s.waKey){try{SUB++;
+    const r=await fetch('https://api.callmebot.com/whatsapp.php?phone='+encodeURIComponent(String(s.waPhone).replace(/[^\d+]/g,''))+'&text='+encodeURIComponent(t.slice(0,900))+'&apikey='+encodeURIComponent(s.waKey));
+    if(!r.ok){ok=false;err=(err?err+'; ':'')+'WhatsApp '+r.status}}catch(e){ok=false;err=(err?err+'; ':'')+'WhatsApp '+e.message}}
+  S.xErr=ok?'':err;return ok}
 async function deliver(S){
   const q=S.q||[];S.q=[];let ch=await flushOut(S);
-  for(const it of q){if(!(await tg(S,it.text,it.silent,it.markup))){S.out=S.out||[];S.out.push({t:Date.now(),text:it.text,silent:it.silent,markup:it.markup,n:1});while(S.out.length>20)S.out.shift();ch=true}}
+  for(const it of q){if(xOn(S.set)&&xWant(S.set,it.ty))await xSend(S,it.text,it.silent);
+    if(hasTg(S.set)&&!(await tg(S,it.text,it.silent,it.markup))){S.out=S.out||[];S.out.push({t:Date.now(),text:it.text,silent:it.silent,markup:it.markup,n:1});while(S.out.length>20)S.out.shift();ch=true}}
   return ch}
 async function flushOut(S){
-  const q=S.out;if(!q||!q.length)return false;let ch=false;
+  const q=S.out;if(!q||!q.length||!hasTg(S.set))return false;let ch=false;
   while(q.length){const it=q[0];if(Date.now()-it.t>864e5||it.n>=40){q.shift();ch=true;continue}
     if(await tg(S,it.text,it.silent,it.markup)){q.shift();ch=true}else{it.n++;ch=true;break}}
   return ch}
@@ -272,10 +324,22 @@ const lg=(m,S,s)=>{m.log=(m.log||[]).concat([tmf(Date.now(),S.set.tz)+' '+s]).sl
 
 /* ---------- provera jednog praćenja ---------- */
 async function arm(S,m,r,prev,now){
-  if(r.hit&&m.armed!==false){m.armed=false;m.alertT=now;lg(m,S,'ALARM '+r.val);await notify(S,m,alertMsg(S,m,r,prev),kb(m))}
+  if(r.hit&&m.armed!==false){m.armed=false;m.alertT=now;lg(m,S,'ALARM '+r.val);await notify(S,m,alertMsg(S,m,r,prev),kb(m),false,'hit')}
   else if(!r.hit){if(m.armed===false&&m.clr!==false&&m.kind!=='change')await notify(S,m,'ℹ️ <b>'+esc(m.name)+'</b> — uslov više nije ispunjen\n💰 '+esc(r.val)+' · '+esc(condText(m))+'\n'+link(m),kb(m),true);m.armed=true}
   else if(m.rep>0&&now-(m.alertT||0)>=m.rep*60000){m.alertT=now;await notify(S,m,'⏰ <b>Podsetnik: '+esc(m.name)+'</b>\n💰 '+esc(r.val)+' · uslov je i dalje ispunjen ('+esc(condText(m))+')\n'+link(m),kb(m))}
 }
+/* Verzije stranice (poređenje staro → novo, kao u Web Alert-u): poslednjih 6 verzija po praćenju u KV ključu v:<id> */
+const VK=id=>'v:'+id;
+async function loadVers(env,id){try{SUB++;const t=await env.RADAR.get(VK(id));return t?JSON.parse(t):{v:[]}}catch(e){return{v:[]}}}
+async function saveVersion(env,m,L,now){
+  const d=await loadVers(env,m.id),txt=L.join('\n').slice(0,60000),last=d.v[d.v.length-1];
+  if(last&&last.x===txt)return{prev:null};
+  d.v.push({t:now,x:txt});while(d.v.length>6)d.v.shift();
+  SUB++;await env.RADAR.put(VK(m.id),JSON.stringify(d));return{prev:last?last.x:null}}
+function diffLines(a,b){const A=a.split('\n'),B=b.split('\n'),sa=new Set(A.map(fold)),sb=new Set(B.map(fold));return{removed:A.filter(x=>!sb.has(fold(x))),added:B.filter(x=>!sa.has(fold(x)))}}
+function diffHtml(m,d,ta,tb,S){
+  const sh=(a,sym)=>a.slice(0,8).map(x=>sym+' '+esc(x.slice(0,160))).join('\n')+(a.length>8?'\n… i još '+(a.length-8):'');
+  return '🔍 <b>'+esc(m.name)+'</b> — šta se promenilo\n\n'+(d.removed.length?'<b>Uklonjeno</b>\n'+sh(d.removed,'➖')+'\n\n':'')+(d.added.length?'<b>Dodato</b>\n'+sh(d.added,'➕')+'\n\n':'')+(d.removed.length||d.added.length?'':'Nema razlike u tekstu (promenio se samo redosled).\n\n')+'🕒 '+tmf(ta,S.set.tz)+' → '+tmf(tb,S.set.tz)+'\n'+link(m)}
 async function check(m,S){
   let skip=false;
   try{
@@ -290,7 +354,7 @@ async function check(m,S){
     if(prev!=null&&prev!==r.val){const c=m.chg||(m.chg=[]);c.push({t:now,a:String(prev).slice(0,80),b:String(r.val).slice(0,80)});while(c.length>300)c.shift()}
     m.last=r.val;m.hit=!!r.hit;
     if(m.mode==='page'){
-      const had=!!m.seen;m.sig=r.sig;
+      const had=!!m.seen,sigPrev=m.sig;m.sig=r.sig;m._hit=!!r.hit;if(sigPrev!==r.sig||!m.vOK)m._snap=r.L;
       m.seen=r.fl.concat(m.seen||[]).filter((x,i,a)=>a.indexOf(x)===i).slice(0,800);
       if(r.items&&r.items.length&&had){
         m.news=r.items.map(x=>({t:now,x})).concat(m.news||[]).slice(0,30);lg(m,S,r.items.length+' novih');
@@ -327,15 +391,27 @@ async function commit(env,st,done){
   const w=f.wd;if(w&&w.d===new Date().toISOString().slice(0,10)&&w.n>=800&&!w.warn){w.warn=true;(st.q=st.q||[]).push({text:'⚠️ <b>Web Radar</b>: iskorišćeno je preko 80% dnevne KV kvote upisa (1000 na besplatnom planu). Povećaj intervale praćenja (min. 5 min) ili pređi na Workers Paid, inače provere staju do ponoći (UTC).',silent:false})}
   await save(env,f);return f;
 }
-async function runDue(env,ids,force){
-  const st=await load(env),now=Date.now();
-  let due=st.mons.filter(m=>m.cloud!==false&&(ids?ids.includes(m.id):m.on!==false&&(force||now-(m.t||0)>=m.iv*60000-5000)));
+async function runDue(env,ids,force,pushed){
+  const st=await load(env),now=Date.now();pushed=pushed||{};
+  let due=st.mons.filter(m=>{
+    if(m.cloud===false)return false;
+    if(m.relay===true&&!PROXY)return pushed[m.id]!==undefined; /* relay: proverava se samo kad uređaj u Srbiji pošalje sadržaj */
+    return ids?ids.includes(m.id):m.on!==false&&(force||now-(m.t||0)>=m.iv*60000-5000)});
   due.sort((a,b)=>(a.t||0)-(b.t||0));due=due.slice(0,25);
+  due.forEach(m=>{if(m.relay===true){const x=pushed[m.id];if(x&&x.err)m._pe=x.err;else m._p=x&&x.body!=null?x.body:''}});
   const ran=[],t0=Date.now();
   for(let i=0;i<due.length;i+=5){
     if(i>0&&(SUB>LIM-15||Date.now()-t0>35000))break; /* ostatak ide u sledećem minutu (najstariji prvi) */
     const b=due.slice(i,i+5);ran.push(...b);await Promise.all(b.map(m=>check(m,st)));
   }
+  for(const m of ran){if(m._snap){const L=m._snap,hit=m._hit;
+    try{const sv=await saveVersion(env,m,L,Date.now());m.vOK=true;
+      if(sv.prev!=null&&hit&&m.kind!=='newlines'){const d=diffLines(sv.prev,L.join('\n'));if(d.removed.length||d.added.length)await notify(st,m,diffHtml(m,d,m.t||Date.now(),Date.now(),st),kb(m),false,'hit')}
+    }catch(e){console.error('verzija',e&&e.message||e)}}
+    delete m._snap;delete m._hit}
+  due.forEach(m=>{delete m._p;delete m._pe;if(m.relay===true&&ran.includes(m)&&!m.err)m.stale=false});
+  /* relay uređaj dugo nije javio sadržaj → upozorenje (jednom) */
+  if(!ids&&!PROXY)for(const m of st.mons){if(m.relay===true&&m.on!==false&&m.t>0&&!m.stale&&now-m.t>Math.max(m.iv*2,720)*60000){m.stale=true;ran.push(m);await notify(st,m,'⚠️ <b>'+esc(m.name)+'</b>: uređaj u Srbiji (relay) već dugo nije javio sadržaj. Proveri da li radi skripta (relay.py).')}}
   const dg=await digest(st);
   let f=st;
   if(ran.length||dg)f=await commit(env,st,ran);
@@ -362,9 +438,9 @@ function errHtml(S){
   return'⚠️ <b>Praćenja sa greškom</b> ('+b.length+')\n\n'+b.map(m=>'<b>'+esc(m.name)+'</b>\n   ❗ '+esc(String(m.err).slice(0,120))+'\n   🔁 '+(m.fails||0)+' neuspeha'+(m.errT?' · od pre '+ago(m.errT):'')+(m.okT?' · poslednja uspešna pre '+ago(m.okT):'')).join('\n\n')}
 function digestHtml(S){return'🧾 <b>Dnevni izveštaj</b>\n\n'+statusHtml(S)+'\n\n'+recentHtml(S,24)+(S.mons.some(m=>m.err&&m.on!==false)?'\n\n'+errHtml(S):'')}
 async function digest(S){
-  const s=S.set;if(!s.dgOn||!s.tgT||!s.tgC)return false;
+  const s=S.set;if(!s.dgOn||!(hasTg(s)||xOn(s)))return false;
   const l=local(s.tz);if(S.dgDay===l.day||l.min<hm(s.dgAt))return false;
-  S.dgDay=l.day;splitLong(digestHtml(S)).forEach(p=>(S.q=S.q||[]).push({text:p,silent:true}));return true;
+  S.dgDay=l.day;splitLong(digestHtml(S)).forEach(p=>(S.q=S.q||[]).push({text:p,silent:true,ty:'dg'}));return true;
 }
 async function sync(env,body){
   const st=await load(env),old=new Map(st.mons.map(m=>[m.id,m])),mons=[];
@@ -372,9 +448,9 @@ async function sync(env,body){
   for(const c of body.mons||[]){
     if(!c.id||!c.url||!okTarget(c.url)||del.has(c.id))continue;
     const o=old.get(c.id),n={};CFG.forEach(k=>{if(c[k]!==undefined)n[k]=c[k]});n.cloud=true;
-    if(o){RT.forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});
+    if(o){if(n.relay===undefined&&o.relay!==undefined)n.relay=o.relay;RT.forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});
       if(o.src==='tg'){n.src='tg';n.ack=true}
-      if(o.cfgT&&o.cfgT>(c.cfgT||0))['kind','val','val2','iv','rep','name','cat','own','cfgT'].forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});
+      if(o.cfgT&&o.cfgT>(c.cfgT||0))['kind','val','val2','iv','rep','name','cat','own','relay','cfgT'].forEach(k=>{if(o[k]!==undefined)n[k]=o[k]});
       if(cs(o)!==cs(n))RT.forEach(k=>delete n[k]);else if(ks(o)!==ks(n)){n.armed=true;n.hit=false}}
     else{['hist','chg','armed','hit'].forEach(k=>{if(c[k]!==undefined)n[k]=c[k]});if(n.mode!=='page'&&c.last!==undefined)n.last=c.last}
     mons.push(n);
@@ -409,7 +485,7 @@ async function addSite(env,a){
   if(st.mons.length>=60)return say('❌ Dostignut je limit od 60 praćenja na Cloudflare-u.');
   const dup=st.mons.find(x=>x.url===a.url);if(dup)return say('ℹ️ Već pratiš ovaj sajt kao <b>'+esc(dup.name)+'</b>.',kb(dup));
   await tg(st,'🔎 Analiziram <b>'+esc(host(a.url))+'</b> …',true);
-  let html;try{html=await getText({url:a.url,mode:'page'},st)}catch(e){return say('❌ Ne mogu da otvorim sajt: '+esc(e.message)+'\n\nSajt možda blokira automatske provere. Pokušaj preko aplikacije sa uključenim „renderuj“.')}
+  let html;try{html=await getText({url:a.url,mode:'page'},st)}catch(e){return say('❌ Ne mogu da otvorim sajt: '+esc(e.message)+'\n\nAko sajt blokira inostranstvo, dodaj ga ovako: <code>/srbija '+esc(a.url)+'</code> (čita ga uređaj u Srbiji).\n\nSajt možda blokira automatske provere. Pokušaj preko aplikacije sa uključenim „renderuj“.')}
   const d=detect(html,a.url),id='tg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
   st=await load(env);
   st.mons.push({id,name:d.name,mode:d.mode,url:a.url,selector:d.selector||'',kind:d.kind,val:'',val2:'',iv:a.iv,rep:0,tg:true,on:true,cloud:true,created:Date.now(),cat:a.cat||d.cat,own:'',src:'tg'});
@@ -418,9 +494,9 @@ async function addSite(env,a){
   return say('➕ <b>Dodato praćenje</b>\n'+d.why+'\n\n'+infoHtml(x,st)+'\n\n<i>Izmene: /kat '+(st.mons.indexOf(x)+1)+' Naziv · /ime · /interval · /ukloni</i>',addKb(x))}
 
 /* ---------- Telegram komande ---------- */
-const MENU={keyboard:[['📊 Status','🔄 Proveri sve'],['📋 Lista','🕘 Zadnje','📈 Top'],['⚠️ Greške','🧾 Izveštaj'],['⏸ Pauza','▶ Nastavi','❓ Pomoć']],resize_keyboard:true,is_persistent:true};
-const KEYMAP={'status':'status','proveri sve':'proveri','lista':'lista','zadnje':'zadnje','top':'top','greške':'greske','izveštaj':'izvestaj','pauza':'pauza','nastavi':'nastavi','pomoć':'pomoc'};
-const COMMANDS=[['dodaj','Dodaj sajt na praćenje: /dodaj link [min] [kategorija]'],['kat','Kategorija: /kat 2 Cene'],['pripada','Pripadnost: /pripada 2 Firma'],['ime','Preimenuj: /ime 2 Novi naziv'],['ukloni','Ukloni praćenje: /ukloni 2'],['grupe','Kategorije i pripadnost'],['status','Trenutne vrednosti svih praćenja'],['lista','Numerisana lista praćenja'],['info','Svi detalji jednog praćenja: /info 2'],['istorija','Poslednje promene: /istorija 2'],['grafik','Grafikon kretanja: /grafik 2 14'],['proveri','Proveri odmah: /proveri ili /proveri 2'],['zadnje','Promene u poslednjih 24 h: /zadnje 48'],['top','Najveći pad i rast u 7 dana'],['greske','Praćenja sa greškom'],['izvestaj','Izveštaj odmah'],['pauza','Pauziraj sve ili jedno: /pauza 2'],['nastavi','Nastavi sve ili jedno: /nastavi 2'],['utisaj','Utišaj obaveštenja: /utisaj 3 (sati)'],['glasno','Uključi obaveštenja'],['interval','Promeni interval: /interval 2 15'],['prag','Promeni prag: /prag 2 117.5'],['meni','Prikaži tastaturu'],['pomoc','Spisak komandi']];
+const MENU={keyboard:[['🏠 Meni','📊 Status','🔄 Proveri sve'],['📋 Lista','🕘 Zadnje','📈 Top'],['⚠️ Greške','🧾 Izveštaj'],['⏸ Pauza','▶ Nastavi','❓ Pomoć']],resize_keyboard:true,is_persistent:true};
+const KEYMAP={'meni':'meni','status':'status','proveri sve':'proveri','lista':'lista','zadnje':'zadnje','top':'top','greške':'greske','izveštaj':'izvestaj','pauza':'pauza','nastavi':'nastavi','pomoć':'pomoc'};
+const COMMANDS=[['meni','🏠 Glavni meni sa dugmadima'],['danas','Šta se promenilo u poslednja 24 h'],['tastatura','Prikaži donju tastaturu'],['dodaj','Dodaj sajt na praćenje: /dodaj link [min] [kategorija]'],['srbija','Sajt koji blokira inostranstvo: /srbija link ili /srbija 2'],['promena','Šta se promenilo na stranici: /promena 2'],['verzije','Sačuvane verzije stranice: /verzije 2'],['kat','Kategorija: /kat 2 Cene'],['pripada','Pripadnost: /pripada 2 Firma'],['ime','Preimenuj: /ime 2 Novi naziv'],['ukloni','Ukloni praćenje: /ukloni 2'],['grupe','Kategorije i pripadnost'],['status','Trenutne vrednosti svih praćenja'],['lista','Numerisana lista praćenja'],['info','Svi detalji jednog praćenja: /info 2'],['istorija','Poslednje promene: /istorija 2'],['grafik','Grafikon kretanja: /grafik 2 14'],['proveri','Proveri odmah: /proveri ili /proveri 2'],['zadnje','Promene u poslednjih 24 h: /zadnje 48'],['top','Najveći pad i rast u 7 dana'],['greske','Praćenja sa greškom'],['izvestaj','Izveštaj odmah'],['pauza','Pauziraj sve ili jedno: /pauza 2'],['nastavi','Nastavi sve ili jedno: /nastavi 2'],['utisaj','Utišaj obaveštenja: /utisaj 3 (sati)'],['glasno','Uključi obaveštenja'],['interval','Promeni interval: /interval 2 15'],['prag','Promeni prag: /prag 2 117.5'],['meni','Prikaži tastaturu'],['pomoc','Spisak komandi']];
 const helpHtml=()=>'<b>➕ Pošalji mi bilo koji link</b> (ili <code>/dodaj link 30 Cene</code>) i odmah počinjem da ga pratim.\n\n<b>Komande</b>\n🗂 /grupe · /kat 2 Cene · /pripada 2 Firma · /ime 2 Naziv · /ukloni 2\n📊 /status — sve vrednosti\n📋 /lista — numerisana lista\nℹ️ /info 2 — svi detalji\n📈 /grafik 2 14 — grafikon (dana)\n🔁 /istorija 2 — poslednje promene\n🔄 /proveri [2] — provera odmah\n🕘 /zadnje [sati] — promene\n🏆 /top — najveći pad i rast\n⚠️ /greske — greške\n🧾 /izvestaj — izveštaj\n⏸ /pauza [2] · ▶ /nastavi [2]\n🔕 /utisaj 3 · 🔔 /glasno\n⏱ /interval 2 15 · 🎯 /prag 2 117.5\n\nBroj praćenja je iz /lista (ili deo imena).';
 function pick(st,a){if(a==null||a==='')return st.mons.length===1?st.mons[0]:null;a=String(a);const ex=st.mons.find(m=>String(m.id)===a);if(ex)return ex;if(/^\d+$/.test(a))return st.mons[+a-1]||null;const f=fold(a);return st.mons.find(m=>fold(m.name).includes(f))||null}
 async function handle(env,cmd,arg){
@@ -428,14 +504,30 @@ async function handle(env,cmd,arg){
   const need=()=>say('❓ Koje praćenje? Pošalji broj iz /lista, npr. <code>/'+cmd+' 2</code>'),nf=()=>say('❓ Ne nalazim to praćenje. Pogledaj /lista.');
   const one=T.length&&!m;
   switch(cmd){
-    case'start':return say('👋 <b>Web Radar je povezan.</b>\n\n'+helpHtml()+'\n\n'+statusHtml(st),MENU);
+    case'start':await say('👋 <b>Web Radar je povezan.</b>\nDonja tastatura je uključena. Pošalji link, komandu ili pitaj običnim rečima.',MENU,true);return hubSend(st);
     case'dodaj':{const a=parseAdd('/dodaj '+arg);return a?addSite(env,a):say('Upotreba: <code>/dodaj https://sajt.rs 30 Cene</code>\n(30 = provera na svakih 30 min, „Cene“ = kategorija; oboje je opciono). Možeš da pošalješ i samo link.')}
-    case'ukloni':{if(!m)return T.length?nf():need();st.mons.splice(st.mons.indexOf(m),1);st.del=(st.del||[]).concat(m.id).slice(-80);await save(env,st);return say('🗑 Uklonjeno: <b>'+esc(m.name)+'</b>. U aplikaciji nestaje pri sledećem osvežavanju.')}
+    case'promena':case'verzije':{
+      if(!m)return T.length?nf():need();const d=await loadVers(env,m.id);
+      if(!d.v.length)return say('ℹ️ Za <b>'+esc(m.name)+'</b> još nema sačuvanih verzija (imaju ih samo praćenja cele stranice).');
+      if(cmd==='verzije')return say('🗂 <b>Verzije: '+esc(m.name)+'</b>\n'+d.v.map((x,i)=>(i+1)+'. '+tmf(x.t,st.set.tz)+' · '+x.x.split('\n').length+' redova').join('\n')+'\n\nPoređenje poslednje dve: <code>/promena '+(st.mons.indexOf(m)+1)+'</code>');
+      if(d.v.length<2)return say('ℹ️ Postoji samo jedna verzija; poređenje je moguće posle prve promene stranice.');
+      const a=d.v[d.v.length-2],b=d.v[d.v.length-1];return say(diffHtml(m,diffLines(a.x,b.x),a.t,b.t,st))}
+    case'srbija':{
+      if(/^https?:\/\//i.test(T[0]||'')){const url=T[0];if(!okTarget(url))return say('❌ Ta adresa nije dozvoljena.');if(st.mons.length>=60)return say('❌ Dostignut je limit od 60 praćenja.');
+        if(st.mons.find(x=>x.url===url))return say('ℹ️ Već pratiš ovaj sajt. Za čitanje preko Srbije: <code>/srbija '+(st.mons.findIndex(x=>x.url===url)+1)+'</code>');
+        const id='tg'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),iv=Math.max(5,Math.min(1440,+T[1]||360));
+        st.mons.push({id,name:host(url),mode:'page',url,selector:'',kind:'change',val:'',val2:'',iv,rep:0,tg:true,on:true,cloud:true,relay:true,created:Date.now(),cfgT:Date.now(),cat:'',own:'',src:'tg'});await save(env,st);
+        return say(PROXY?'🇷🇸 <b>Dodato praćenje preko srpskog proxy-ja</b>: '+esc(host(url))+'\nWorker ga čita kroz tvoj proxy; prva provera je za oko minut (<code>/proveri</code>, pa <code>/greske</code> ako javi grešku).':'🇷🇸 <b>Dodato praćenje preko uređaja u Srbiji</b>: '+esc(host(url))+'\nSadržaj čita skripta <code>relay.py</code> na računaru/hostingu u Srbiji (vidi README). Prva provera stiže kad skripta prvi put pošalje stranicu.')}
+      if(!m)return T.length?nf():need();m.relay=T[1]!=='off';m.cfgT=Date.now();await save(env,st);
+      return say(m.relay?'🇷🇸 <b>'+esc(m.name)+'</b> se sada čita '+(PROXY?'kroz srpski proxy.':'preko uređaja u Srbiji (skripta <code>relay.py</code>). Cloudflare ga više ne otvara sam.'):'☁️ <b>'+esc(m.name)+'</b> se opet čita direktno sa Cloudflare-a.')}
+    case'ukloni':{if(!m)return T.length?nf():need();st.mons.splice(st.mons.indexOf(m),1);st.del=(st.del||[]).concat(m.id).slice(-80);await save(env,st);env.RADAR.delete(VK(m.id)).catch(()=>{});return say('🗑 Uklonjeno: <b>'+esc(m.name)+'</b>. U aplikaciji nestaje pri sledećem osvežavanju.')}
     case'kat':case'pripada':case'ime':{const v=T.slice(1).join(' ').trim();if(!m||!v)return say('Upotreba: <code>/'+cmd+' 2 '+(cmd==='ime'?'Novi naziv':cmd==='kat'?'Cene':'Firma')+'</code>');
       m[cmd==='kat'?'cat':cmd==='pripada'?'own':'name']=v.slice(0,60);m.cfgT=Date.now();await save(env,st);return say('✅ <b>'+esc(m.name)+'</b>'+(m.cat?' · 📁 '+esc(m.cat):'')+(m.own?' · 👤 '+esc(m.own):''))}
     case'grupe':{const g=new Map();for(const x of st.mons){const k=(x.cat||'Bez kategorije')+(x.own?' · '+x.own:'');(g.get(k)||g.set(k,[]).get(k)).push(x)}
       return say('🗂 <b>Grupe</b>\n\n'+([...g].map(([k,a])=>'📁 <b>'+esc(k)+'</b> — '+a.length+' ('+a.filter(x=>x.hit&&x.on!==false).length+' ✅ · '+a.filter(x=>x.err&&x.on!==false).length+' ⚠️)').join('\n')||'Nema praćenja.'))}
-    case'meni':return say('⌨️ Tastatura je uključena.',MENU);
+    case'meni':return hubSend(st);
+    case'tastatura':return say('⌨️ Tastatura je uključena.',MENU);
+    case'danas':return say(recentHtml(st,24));
     case'pomoc':return say(helpHtml(),MENU);
     case'status':return say(statusHtml(st));
     case'lista':{const g=new Map();st.mons.forEach((x,i)=>{const k=x.cat||'Bez kategorije';(g.get(k)||g.set(k,[]).get(k)).push([x,i])});
@@ -464,9 +556,87 @@ async function handle(env,cmd,arg){
     default:return say('Nepoznata komanda. '+helpHtml(),MENU);
   }
 }
+/* ---------- interaktivni meni: jedna poruka koja se menja (inline dugmad) ---------- */
+const BT=(t,d)=>({text:t,callback_data:d}),PG=5,RULE='━━━━━━━━━━━━━━━━';
+const mIcon=m=>m.on===false?'⏸':m.err?'⚠️':m.hit?'✅':'🟢';
+const NAVR=[BT('🏠 Meni','nv:home')];
+function hubHome(S){
+  const on=S.mons.filter(m=>m.on!==false),hit=on.filter(m=>m.hit).length,er=on.filter(m=>m.err).length,now=Date.now();
+  const last=Math.max(0,...S.mons.map(m=>m.t||0)),day=S.mons.reduce((n,m)=>n+(m.chg||[]).filter(c=>c.t>=now-864e5).length,0);
+  let t='📡 <b>Web Radar</b>\n'+RULE+'\n';
+  if(!S.mons.length)t+='Još nema praćenja.\nPošalji mi link sajta i počinjem da ga pratim.\n';
+  else t+=(er?'🟠':'🟢')+' <b>'+on.length+'</b> aktivnih'+(S.mons.length>on.length?' · ⏸ '+(S.mons.length-on.length)+' pauzirano':'')+'\n✅ Uslov ispunjen: <b>'+hit+'</b>\n🔁 Promena u 24 h: <b>'+day+'</b>\n'+(er?'⚠️ Greške: <b>'+er+'</b>\n':'')+'🕒 Zadnja provera: '+(last?'pre '+ago(last):'—')+'\n';
+  if(muted(S))t+='🔕 Utišano do '+tmf(S.set.muteUntil,S.set.tz)+'\n';
+  t+=RULE+'\n<i>Šta želiš?</i>';
+  return{text:t,markup:{inline_keyboard:[
+    [BT('📊 Pregled','nx:status'),BT('📋 Praćenja','nl:a:0')],
+    [BT('✅ Ispunjeno'+(hit?' ('+hit+')':''),'nl:h:0'),BT('⚠️ Greške'+(er?' ('+er+')':''),'nl:e:0')],
+    [BT('🕘 Šta je novo','nx:zadnje'),BT('🏆 Top 7 dana','nx:top')],
+    [BT('🔄 Proveri sve','nx:proveri'),BT('🧾 Izveštaj','nx:izvestaj')],
+    [BT('➕ Dodaj sajt','nh:add'),BT('⚙️ Podešavanja','ns:0')],
+    [BT('❓ Pomoć','nh:help'),BT('⌨️ Tastatura','nx:tastatura')]]}}}
+function hubList(S,f,p){
+  const F={a:['📋 Sva praćenja',()=>true],h:['✅ Uslov ispunjen',m=>m.on!==false&&m.hit],e:['⚠️ Greške',m=>m.on!==false&&m.err],p:['⏸ Pauzirano',m=>m.on===false],c:['🔁 Promenjeno (24 h)',m=>(m.chg||[]).some(c=>c.t>=Date.now()-864e5)]};
+  f=F[f]?f:'a';const L=S.mons.filter(F[f][1]),pages=Math.max(1,Math.ceil(L.length/PG));p=Math.min(Math.max(0,p|0),pages-1);
+  const rows=L.slice(p*PG,p*PG+PG).map(m=>[BT(mIcon(m)+' '+String(m.name).slice(0,24)+(m.last!=null&&m.mode!=='page'?' · '+String(m.last).slice(0,12):''),'nm:'+m.id)]);
+  const nav=[];if(p>0)nav.push(BT('◀','nl:'+f+':'+(p-1)));nav.push(BT((p+1)+' / '+pages,'nl:'+f+':'+p));if(p<pages-1)nav.push(BT('▶','nl:'+f+':'+(p+1)));
+  const fr=Object.keys(F).map(k=>BT((k===f?'● ':'')+{a:'Sve',h:'✅',e:'⚠️',p:'⏸',c:'🔁'}[k],'nl:'+k+':0'));
+  const t=F[f][0]+' · <b>'+L.length+'</b>\n'+RULE+'\n'+(L.length?'<i>Dodirni praćenje za detalje i radnje.</i>':'Nema ništa u ovoj grupi.');
+  return{text:t,markup:{inline_keyboard:rows.concat([fr,nav,NAVR])}}}
+function hubMon(S,m){
+  const k=kb(m).inline_keyboard.slice();
+  return{text:infoHtml(m,S),markup:{inline_keyboard:k.concat([[BT('🎯 Uslov i interval','nc:'+m.id)],[BT('‹ Lista','nl:a:0'),...NAVR]])}}}
+function hubCond(S,m){
+  const rows=addKb(m).inline_keyboard.slice(0,3);
+  return{text:'🎯 <b>'+esc(m.name)+'</b>\n'+RULE+'\nUslov: <b>'+esc(condText(m))+'</b>\n⏱ Provera na <b>'+m.iv+' min</b>\n\n<i>Brza promena ispod. Tačan prag: <code>/prag '+esc(String(m.id).length<20?m.id:'1')+' 117.5</code>, ili napiši: „javi kad '+esc(String(m.name).slice(0,18))+' bude ispod 100“.</i>',markup:{inline_keyboard:rows.concat([[BT('‹ Nazad','nm:'+m.id),...NAVR]])}}}
+function hubSet(S){
+  const on=S.mons.filter(m=>m.on!==false).length;
+  return{text:'⚙️ <b>Podešavanja</b>\n'+RULE+'\n'+(muted(S)?'🔕 Utišano do '+tmf(S.set.muteUntil,S.set.tz):'🔔 Obaveštenja su uključena')+'\n⏯ Aktivno: '+on+' / '+S.mons.length+'\n\n<i>Alarmi se i dalje beleže; utišavanje samo gasi zvuk i poruke.</i>',
+    markup:{inline_keyboard:[[BT('🔕 1 h','mt:1'),BT('🔕 8 h','mt:8'),BT('🔕 24 h','mt:24')],[BT('🔔 Uključi obaveštenja','nx:glasno')],[BT('⏸ Pauziraj sve','nx:pauza'),BT('▶ Nastavi sve','nx:nastavi')],[BT('🧾 Izveštaj odmah','nx:izvestaj')],NAVR]}}}
+function hubHelp(w){
+  if(w==='add')return{text:'➕ <b>Dodaj sajt</b>\n'+RULE+'\n1️⃣ Samo pošalji link, ili\n2️⃣ <code>/dodaj link 30 Cene</code> (na 30 min, kategorija Cene)\n3️⃣ <code>/srbija link</code> za sajtove koji blokiraju inostranstvo 🇷🇸\n\nPosle dodavanja biraš šta da te obavesti: svaka promena, pad cene, nove stavke…',markup:{inline_keyboard:[NAVR]}};
+  return{text:'❓ <b>Pomoć</b>\n'+RULE+'\n<b>Pitaj prirodno</b>\n• „koliko je evro“ → detalji\n• „šta ima novo“ / „šta je bilo danas“\n• „javi kad evro bude ispod 115“\n• „pauziraj evro“ · „proveri evro“\n\n<b>Komande</b>\n📊 /status · 📋 /lista · ℹ️ /info 2\n📈 /grafik 2 14 · 🔁 /istorija 2\n🔄 /proveri [2] · 🕘 /zadnje [sati] · 🏆 /top\n⏸ /pauza [2] · ▶ /nastavi [2]\n🎯 /prag 2 117.5 · ⏱ /interval 2 15\n🔕 /utisaj 3 · 🔔 /glasno\n🗂 /grupe · /kat · /pripada · /ime · /ukloni\n\n<i>Broj praćenja je iz /lista, ili deo imena.</i>',markup:{inline_keyboard:[NAVR]}}}
+function findText(S,t){
+  const q=fold(t).replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!STOPW.has(w));if(!q.length)return null;let best=null,bs=0;
+  for(const m of S.mons){const n=fold(m.name);const sc=q.filter(w=>n.includes(w)).length;if(sc>bs){bs=sc;best=m}}return best}
+const STOPW=new Set(['koliko','kolika','kolike','javi','kad','kada','kako','sta','ima','novo','bude','ispod','iznad','preko','manje','vise','pauziraj','nastavi','proveri','mi','je','su','cena','cene','kurs','pokazi','daj','za','ako','da','pada','pase','prede','predje','vrednost','trenutno','sad','sada','danas','molim']);
+async function smartText(env,st,t){
+  const f=fold(t).replace(/[^a-z0-9., ]/g,' ').replace(/\s+/g,' ').trim(),say=(x,k,s)=>tgLong(st,x,!!s,k);
+  const num=(f.match(/(\d+(?:[.,]\d+)?)\s*(?:%|procenat\w*)?\s*$/)||[])[1];
+  let m=findText(st,t);
+  if(/^(javi|obavesti|alarm|upozori)/.test(f)&&m&&num!=null){
+    const k=/(ispod|manje od|padne|pad)/.test(f)?'le':/(iznad|preko|vise od|pre?de|poraste|raste)/.test(f)?'ge':null;
+    if(!k)return say('🤔 Ispod ili iznad koje vrednosti? Npr. <i>javi kad '+esc(m.name.slice(0,20))+' bude ispod '+esc(num)+'</i>');
+    m.kind=k;m.val=num.replace(',','.');m.cfgT=Date.now();m.armed=true;m.hit=false;await save(env,st);
+    return say('✅ Javiću ti: <b>'+esc(m.name)+'</b>\n🎯 '+esc(condText(m))+' · provera na '+m.iv+' min',addKb(m))}
+  if(/^(pauziraj|pauza|zaustavi)/.test(f)&&m)return handle(env,'pauza',String(m.id));
+  if(/^(nastavi|pokreni|ukljuci)/.test(f)&&m)return handle(env,'nastavi',String(m.id));
+  if(/^(proveri|osvezi)/.test(f)&&m)return handle(env,'proveri',String(m.id));
+  if(/(sta ima novo|sta je novo|novosti|sta se promenilo|sta je bilo|promene)/.test(f))return handle(env,'zadnje',/(nedelj|7 dana|sedmic)/.test(f)?'168':'24');
+  if(/(greske|greska|problem|ne radi)/.test(f)&&!m)return handle(env,'greske','');
+  if(/(izvestaj|rezime|pregled)/.test(f)&&!m)return handle(env,'izvestaj','');
+  if(/^(pomoc|help|uputstvo)/.test(f))return say(hubHelp('help').text,hubHelp('help').markup);
+  if(/^(meni|menu|start|pocetna|home)$/.test(f))return hubSend(st);
+  if(f==='status'||/^kako stoji/.test(f))return handle(env,'status','');
+  if(m&&f.length<60){const h=hubMon(st,m);return say(h.text,h.markup)}
+  return say('🤔 Nisam siguran šta misliš.\n\nProbaj: <i>„koliko je '+esc((st.mons[0]&&st.mons[0].name.split(' ')[0])||'evro')+'“</i>, <i>„šta ima novo“</i> ili pošalji link sajta.',{inline_keyboard:[NAVR,[BT('❓ Pomoć','nh:help')]]},true)}
+const hubSend=st=>{const h=hubHome(st);return tgLong(st,h.text,false,h.markup)};
+async function hubShow(st,cb,h){
+  const r=await tgRaw(st,'editMessageText',{chat_id:cb.message.chat.id,message_id:cb.message.message_id,text:h.text.slice(0,4000),parse_mode:'HTML',disable_web_page_preview:true,reply_markup:h.markup});
+  if(!r.ok&&!/not modified/i.test(r.description||''))await tg(st,h.text,true,h.markup)}
+async function hubCb(env,st,cb,a,arg){
+  const m=()=>pick(st,arg);
+  if(a==='nv')return hubShow(st,cb,hubHome(st));
+  if(a==='nl'){const[f,p]=arg.split(':');return hubShow(st,cb,hubList(st,f,+p))}
+  if(a==='nm'){const x=m();return x?hubShow(st,cb,hubMon(st,x)):hubShow(st,cb,hubList(st,'a',0))}
+  if(a==='nc'){const x=m();return x?hubShow(st,cb,hubCond(st,x)):undefined}
+  if(a==='ns')return hubShow(st,cb,hubSet(st));
+  if(a==='nh')return hubShow(st,cb,hubHelp(arg));
+  if(a==='nx')return handle(env,arg==='tastatura'?'tastatura':arg,'')}
 async function handleCb(env,cb){
   const st=await load(env),i=String(cb.data||'').indexOf(':'),a=String(cb.data||'').slice(0,i),arg=String(cb.data||'').slice(i+1);
   await tgRaw(st,'answerCallbackQuery',{callback_query_id:cb.id});
+  if(/^n[vlmcshx]$/.test(a))return hubCb(env,st,cb,a,arg);
   if(a==='mt')return handle(env,'utisaj',arg);
   if(a==='pz'){const m=pick(st,arg);return m?handle(env,m.on===false?'nastavi':'pauza',String(m.id)):undefined}
   const setK=(id,fn)=>async()=>{const x=pick(st,id);if(!x)return;fn(x);x.cfgT=Date.now();x.armed=true;x.hit=false;await save(env,st);return tgLong(st,'✅ <b>'+esc(x.name)+'</b>: '+esc(condText(x))+' · provera na '+x.iv+' min.',false,addKb(x))};
@@ -487,6 +657,7 @@ async function tgHook(req,env,ctx){
   else cmd=KEYMAP[t.replace(/[^a-zA-ZčćžšđČĆŽŠĐ ]/g,'').trim().toLowerCase()];
   if(!cmd&&t[0]!=='/'){const ad=parseAdd(t);if(ad){ctx.waitUntil(addSite(env,ad).catch(e=>tg(st,'⚠️ Greška: '+esc(e.message))));return OK}}
   if(cmd)ctx.waitUntil(handle(env,cmd,arg).catch(e=>tg(st,'⚠️ Greška: '+esc(e.message))));
+  else if(t[0]!=='/'&&t.length<200)ctx.waitUntil(smartText(env,st,t).catch(e=>tg(st,'⚠️ Greška: '+esc(e.message))));
   return OK;
 }
 
@@ -512,7 +683,7 @@ export default{
     if(p==='/tg')return tgHook(req,env,ctx);
     if((u.searchParams.get('k')||req.headers.get('x-key'))!==KEY)return new Response('forbidden',{status:403,headers:CORS});
     try{
-      if(p==='/health'){let run=0,st=null;if(env.RADAR){st=await load(env);run=st.run||0}return json({ok:true,kv:!!env.RADAR,render:canRender(),run,wd:(st&&st.wd)||null,now:Date.now()})}
+      if(p==='/health'){let run=0,st=null;if(env.RADAR){st=await load(env);run=st.run||0}return json({ok:true,kv:!!env.RADAR,render:canRender(),proxy:!!PROXY,run,wd:(st&&st.wd)||null,now:Date.now()})}
       if(p==='/sync'){const b=await req.json();return json({ok:true,n:await sync(env,b)})}
       if(p==='/state'){
         const st=await load(env),since=+u.searchParams.get('since')||0;
@@ -521,8 +692,23 @@ export default{
           imp:st.mons.filter(m=>m.src==='tg'&&!m.ack).map(m=>{const o={};CFG.forEach(k=>{if(m[k]!==undefined)o[k]=m[k]});RT.forEach(k=>{if(k!=='seen'&&k!=='sig'&&m[k]!==undefined)o[k]=m[k]});return o}),
           mons:st.mons.filter(m=>!since||(m.t||0)>since||(m.cfgT||0)>since).map(m=>{const o={id:m.id,on:m.on};if(m.cfgT){o.cfgT=m.cfgT;o.cfg={kind:m.kind,val:m.val,val2:m.val2,iv:m.iv,rep:m.rep,name:m.name,cat:m.cat,own:m.own}}RT.forEach(k=>{if(k!=='seen'&&k!=='sig'&&m[k]!==undefined)o[k]=m[k]});return o})});
       }
-      if(p==='/rm'){const b=await req.json(),st=await load(env);st.mons=st.mons.filter(m=>m.id!==b.id);st.del=(st.del||[]).concat(b.id).slice(-80);await save(env,st);return json({ok:true})}
+      if(p==='/rm'){const b=await req.json(),st=await load(env);env.RADAR.delete(VK(b.id)).catch(()=>{});st.mons=st.mons.filter(m=>m.id!==b.id);st.del=(st.del||[]).concat(b.id).slice(-80);await save(env,st);return json({ok:true})}
+      if(p==='/versions'){const d=await loadVers(env,String(u.searchParams.get('id')||''));return json({ok:true,v:d.v})}
+      if(p==='/relay'){const st=await load(env),now=Date.now(),all=u.searchParams.get('all');
+        return json({ok:true,mons:st.mons.filter(m=>m.relay===true&&m.on!==false&&(all||now-(m.t||0)>=m.iv*60000-5000)).map(m=>({id:m.id,name:m.name,url:m.url,mode:m.mode,iv:m.iv,hdr:m.hdr||'',render:!!m.render}))})}
+      if(p==='/ingest'){const b=await req.json().catch(()=>null);
+        if(!b||!b.id||(b.body==null&&!b.err))return json({ok:false,err:'treba id i body (ili err)'},400);
+        const f=await runDue(env,[b.id],true,{[b.id]:{body:b.body,err:b.err}});const x=(f.mons||[]).find(y=>y.id===b.id);
+        if(!x||x.relay!==true)return json({ok:false,err:'nepoznato relay praćenje'},404);
+        return json({ok:true,val:x.last==null?null:String(x.last).slice(0,100),err:x.err||''})}
       if(p==='/run'){const b=await req.json().catch(()=>({}));await runDue(env,b.ids||null,true);return json({ok:true})}
+      if(p==='/alerts'){const st=await load(env),since=+u.searchParams.get('since')||0;
+        return json({ok:true,now:Date.now(),al:(st.al||[]).filter(a=>a.t>since&&(a.ty==='hit'||st.set.appAll)).slice(-8)})}
+      if(p==='/xtest'){
+        const st=await load(env),b=await req.json().catch(()=>({}));if(b.set)st.set=Object.assign({},st.set,b.set);
+        if(!xOn(st.set))return json({ok:false,err:'Nije podešen nijedan dodatni kanal'});
+        const ok=await xSend(st,'✅ Web Radar: test obaveštenja radi.',false);return json({ok,err:st.xErr||''});
+      }
       if(p==='/test'){
         const b=await req.json(),m=Object.assign({},b.mon||{});
         if(!m.url||!okTarget(m.url))return json({ok:false,err:'Neispravan link'},400);

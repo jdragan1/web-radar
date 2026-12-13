@@ -1,0 +1,25 @@
+{
+  "appId": "com.webradar.app",
+  "appName": "Web Radar",
+  "webDir": "public",
+  "server": {
+    "url": "WORKER_URL_PLACEHOLDER",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "appendUserAgent": "WebRadarApp",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "BackgroundRunner": {
+      "label": "com.webradar.check",
+      "src": "runners/radar.js",
+      "event": "check",
+      "repeat": true,
+      "interval": 15,
+      "autoStart": true
+    }
+  }
+}
