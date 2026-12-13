@@ -1,0 +1,70 @@
+name: APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack zip
+        run: |
+          if [ -f web-radar-update.zip ]; then
+            mkdir /tmp/pk
+            unzip -q web-radar-update.zip -d /tmp/pk
+            cp -a /tmp/pk/web-radar-update/. ./
+            git rm -q web-radar-update.zip
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add -A
+            git commit -qm "Unpack update"
+            git push
+          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Set worker url
+        env:
+          WORKER_URL: ${{ vars.WORKER_URL }}
+        run: |
+          case "$WORKER_URL" in
+            https://*) ;;
+            *) echo "WORKER_URL must start with https://"; exit 1 ;;
+          esac
+          sed -i "s#WORKER_URL_PLACEHOLDER#$WORKER_URL#" capacitor.config.json
+      - run: npm install --no-audit --no-fund
+      - run: npx cap add android
+      - name: Permissions
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />#' "$M"
+          grep -c POST_NOTIFICATIONS "$M"
+      - name: Native plugins
+        run: |
+          PKG=$(node -p "require('./capacitor.config.json').appId")
+          D=android/app/src/main/java/$(echo "$PKG" | tr . /)
+          mkdir -p "$D"
+          for f in DownloadsPlugin PrintPlugin MainActivity; do sed "s/__PKG__/$PKG/" native/$f.java > "$D/$f.java"; done
+          ls "$D"
+      - run: npx cap sync android
+      - name: Copy runner library
+        run: |
+          mkdir -p android/app/libs
+          cp node_modules/@capacitor/background-runner/android/src/main/libs/android-js-engine-release.aar android/app/libs/
+      - name: Signing key
+        run: |
+          mkdir -p ~/.android
+          cp apk/webradar.keystore ~/.android/debug.keystore
+      - name: Build
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-radar-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
