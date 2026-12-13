@@ -40,6 +40,9 @@ Aplikacija sadrži kopiju worker-a (dugme „Kopiraj kod za Worker“). Posle iz
 
 Opciono (render JS sajtova): kao Secret dodaj `ACC` (Cloudflare Account ID) i `TOK` (API token sa pravom *Browser Rendering*). Bez njih se koristi r.jina.ai kao rezerva.
 
+## Sajtovi koji blokiraju inostranstvo (npr. rgz.gov.rs)
+Cloudflare ne može da čita sajt kao da je u Srbiji. Za takve sajtove koristi **relay**: skripta na uređaju sa srpskom IP adresom šalje sadržaj worker-u. Vidi `relay/README.md` i bot komandu `/srbija`.
+
 ## Lokalno
 ```bash
 npm install

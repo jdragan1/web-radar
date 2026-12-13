@@ -1,4 +1,4 @@
-name = "web-radar"
+name = "web-radar2"
 main = "worker.js"
 compatibility_date = "2025-09-01"
 # Dashboard promenljive/tajne se ne brišu pri svakom deploy-u:

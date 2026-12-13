@@ -1,0 +1,2 @@
+# Kopiraj u .dev.vars za lokalni rad (npm run dev). Fajl .dev.vars NE ide na GitHub.
+KEY=promeni-me-na-dugacak-slucajan-kljuc
